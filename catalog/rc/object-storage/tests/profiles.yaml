@@ -1,0 +1,314 @@
+# Code-derived object storage Conditions and negative validation cases.
+# Entries with expect: fail must be rejected, and reason explains why.
+
+# ---------------- s3_compatible ----------------
+- id: S3C01-boto3-minio-read-write
+  source: https://boto3.amazonaws.com/v1/documentation/api/latest/reference/services/s3.html
+  code: "boto3.client('s3', endpoint_url=os.environ['S3_ENDPOINT_URL'], aws_access_key_id=os.environ['AWS_ACCESS_KEY_ID'], aws_secret_access_key=os.environ['AWS_SECRET_ACCESS_KEY'], config=Config(s3={'addressing_style': 'path'})); s3.put_object(...); s3.get_object(...)"
+  note: "S3-compatible client with path-style addressing and explicit env configuration."
+  condition:
+    name: artifacts-bucket
+    kind: rc.object_storage
+    interface:
+      type: s3_compatible
+      access: [read, write]
+      pathStyle: true
+    configuration:
+      env:
+        - {property: bucket, name: OBJECT_STORAGE_BUCKET, required: true}
+        - {property: endpoint, name: S3_ENDPOINT_URL, required: true}
+        - {property: region, name: AWS_REGION}
+        - {property: accessKey, name: AWS_ACCESS_KEY_ID, sensitive: true, required: true}
+        - {property: secretKey, name: AWS_SECRET_ACCESS_KEY, sensitive: true, required: true}
+
+- id: S3C02-aws-sdk-fixed-bucket-list-delete
+  source: https://docs.aws.amazon.com/sdk-for-go/v2/developer-guide/getting-started.html
+  code: "s3.NewFromConfig(cfg); client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String('logs-archive')}); client.DeleteObject(ctx, ...)"
+  note: "Fixed bucket name in code; AWS SDK uses its default credential chain so configuration is omitted."
+  condition:
+    name: logs-archive
+    kind: rc.object_storage
+    interface:
+      type: s3_compatible
+      access: [list, delete]
+      bucketName: logs-archive
+      pathStyle: false
+
+- id: S3C03-r2-env-alternatives
+  source: https://developers.cloudflare.com/r2/api/s3/api/
+  code: "Reads either S3_ENDPOINT + AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY or R2_ENDPOINT + R2_ACCESS_KEY_ID + R2_SECRET_ACCESS_KEY."
+  note: "Supports two independent environment variable sets via configuration.alternatives."
+  condition:
+    name: media-store
+    kind: rc.object_storage
+    interface:
+      type: s3_compatible
+      access: [read, write, delete]
+    configuration:
+      alternatives:
+        - env:
+            - {property: endpoint, name: S3_ENDPOINT, required: true}
+            - {property: accessKey, name: AWS_ACCESS_KEY_ID, sensitive: true, required: true}
+            - {property: secretKey, name: AWS_SECRET_ACCESS_KEY, sensitive: true, required: true}
+        - env:
+            - {property: endpoint, name: R2_ENDPOINT, required: true}
+            - {property: accessKey, name: R2_ACCESS_KEY_ID, sensitive: true, required: true}
+            - {property: secretKey, name: R2_SECRET_ACCESS_KEY, sensitive: true, required: true}
+
+# ---------------- gcs ----------------
+- id: GCS01-python-client-fixed-bucket
+  source: https://cloud.google.com/storage/docs/uploading-objects#storage-upload-object-python
+  code: "storage.Client().bucket('analytics-exports').blob(name).upload_from_filename(...); blob.download_to_filename(...)"
+  note: "Fixed bucket name and read/write access; ADC credentials env var is optional."
+  condition:
+    name: exports
+    kind: rc.object_storage
+    interface:
+      type: gcs
+      access: [read, write]
+      bucketName: analytics-exports
+    configuration:
+      env:
+        - {property: credentials, name: GOOGLE_APPLICATION_CREDENTIALS, sensitive: true}
+
+- id: GCS02-go-client-env-bucket
+  source: https://pkg.go.dev/cloud.google.com/go/storage
+  code: "storage.NewClient(ctx); bkt := client.Bucket(os.Getenv('GCS_BUCKET')); bkt.Objects(ctx, nil)"
+  note: "Reads bucket name from GCS_BUCKET and lists objects."
+  condition:
+    name: dataset
+    kind: rc.object_storage
+    interface:
+      type: gcs
+      access: [list, read]
+    configuration:
+      env:
+        - {property: bucket, name: GCS_BUCKET, required: true}
+
+# ---------------- azure_blob ----------------
+- id: AZB01-python-blob-service
+  source: https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-python
+  code: "BlobServiceClient(account_url=os.environ['AZURE_STORAGE_BLOB_ENDPOINT'], credential=DefaultAzureCredential()).get_container_client(os.environ['AZURE_STORAGE_CONTAINER'])"
+  note: "Azure Blob container client listing, reading, and deleting blobs."
+  condition:
+    name: inbound-blobs
+    kind: rc.object_storage
+    interface:
+      type: azure_blob
+      access: [read, list, delete]
+    configuration:
+      env:
+        - {property: endpoint, name: AZURE_STORAGE_BLOB_ENDPOINT, required: true}
+        - {property: bucket, name: AZURE_STORAGE_CONTAINER, required: true}
+
+- id: AZB02-fixed-container-write
+  source: https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-go
+  code: "azblob.NewClient(os.environ['AZURE_STORAGE_BLOB_ENDPOINT'], cred, nil); client.UploadBuffer(ctx, 'backups', ...)"
+  note: "Hardcoded container name via bucketName."
+  condition:
+    name: backups
+    kind: rc.object_storage
+    interface:
+      type: azure_blob
+      access: [write]
+      bucketName: backups
+    configuration:
+      env:
+        - {property: endpoint, name: AZURE_STORAGE_BLOB_ENDPOINT, required: true}
+
+# ---------------- any ----------------
+- id: ANY01-multi-backend-switch
+  source: https://grafana.com/docs/loki/latest/configure/#storage_config
+  code: "Switches at runtime between s3_compatible, gcs, and azure_blob based on STORAGE_BACKEND."
+  note: "Multi-backend runtime switching uses interface.type: any and configuration.alternatives[].type."
+  condition:
+    name: object-store
+    kind: rc.object_storage
+    interface:
+      type: any
+      access: [read, write, list, delete]
+    configuration:
+      alternatives:
+        - type: s3_compatible
+          env:
+            - {property: selector, name: STORAGE_BACKEND, required: true}
+            - {property: bucket, name: S3_BUCKET, required: true}
+            - {property: endpoint, name: S3_ENDPOINT}
+            - {property: region, name: AWS_REGION}
+            - {property: accessKey, name: AWS_ACCESS_KEY_ID, sensitive: true}
+            - {property: secretKey, name: AWS_SECRET_ACCESS_KEY, sensitive: true}
+        - type: gcs
+          env:
+            - {property: selector, name: STORAGE_BACKEND, required: true}
+            - {property: bucket, name: GCS_BUCKET, required: true}
+            - {property: credentials, name: GOOGLE_APPLICATION_CREDENTIALS, sensitive: true}
+        - type: azure_blob
+          env:
+            - {property: selector, name: STORAGE_BACKEND, required: true}
+            - {property: bucket, name: AZURE_CONTAINER, required: true}
+            - {property: endpoint, name: AZURE_STORAGE_ACCOUNT_URL, required: true}
+
+- id: ANY02-abstract-store-interface
+  source: https://gocloud.dev/howto/blob/
+  code: "blob.OpenBucket(ctx, os.environ['OBJECT_STORE_URL'])"
+  note: "Abstract cloud-agnostic bucket opened from a single URL env var."
+  condition:
+    name: generic-bucket
+    kind: rc.object_storage
+    interface:
+      type: any
+      access: [read, write]
+    configuration:
+      env:
+        - {property: endpoint, name: OBJECT_STORE_URL, required: true}
+
+# ---------------- negative cases ----------------
+- id: X-ACC1-missing-access
+  expect: fail
+  reason: "interface.access is required on every object_storage Condition"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible}
+
+- id: X-ACC2-empty-access
+  expect: fail
+  reason: "interface.access requires at least one action"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: gcs, access: []}
+
+- id: X-ACC3-duplicate-access
+  expect: fail
+  reason: "interface.access must not repeat actions"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: azure_blob, access: [read, read]}
+
+- id: X-ACC4-s3-operation-in-access
+  expect: fail
+  reason: "access uses portable actions (read, write, delete, list), not S3 API operation names like PutObject"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible, access: [PutObject]}
+
+- id: X-PS1-pathstyle-on-gcs
+  expect: fail
+  reason: "pathStyle is only valid on s3_compatible"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: gcs, access: [read], pathStyle: true}
+
+- id: X-PS2-pathstyle-on-azure-blob
+  expect: fail
+  reason: "pathStyle is only valid on s3_compatible"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: azure_blob, access: [read], pathStyle: true}
+
+- id: X-PS3-pathstyle-on-any
+  expect: fail
+  reason: "pathStyle is only valid on s3_compatible"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: any, access: [read], pathStyle: false}
+
+- id: X-PS4-pathstyle-string
+  expect: fail
+  reason: "pathStyle must be a boolean, not a string"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible, access: [read], pathStyle: "true"}
+
+- id: X-BN1-empty-bucket-name
+  expect: fail
+  reason: "bucketName must be non-empty when present"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible, access: [read], bucketName: ""}
+
+- id: X-CFG1-value-in-env
+  expect: fail
+  reason: "configuration lists variable names only, never values or secrets"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible, access: [read]}
+    configuration:
+      env:
+        - {property: secretKey, name: AWS_SECRET_ACCESS_KEY, value: topsecret}
+
+- id: X-CFG2-property-snake-case
+  expect: fail
+  reason: "configuration.env[].property must be camelCase"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible, access: [read]}
+    configuration:
+      env:
+        - {property: access_key, name: AWS_ACCESS_KEY_ID}
+
+- id: X-CFG3-one-alternative
+  expect: fail
+  reason: "configuration.alternatives requires at least two entries"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: any, access: [read]}
+    configuration:
+      alternatives:
+        - type: gcs
+          env:
+            - {property: bucket, name: GCS_BUCKET}
+
+- id: X-CFG4-alternative-type-any
+  expect: fail
+  reason: "configuration.alternatives[].type must name a concrete backend, never any"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: any, access: [read]}
+    configuration:
+      alternatives:
+        - type: any
+          env:
+            - {property: bucket, name: BUCKET_A}
+        - type: gcs
+          env:
+            - {property: bucket, name: BUCKET_B}
+
+- id: X-CFG5-alternative-type-on-concrete
+  expect: fail
+  reason: "only alternatives under interface.type any accept a type field"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible, access: [read]}
+    configuration:
+      alternatives:
+        - type: s3_compatible
+          env:
+            - {property: bucket, name: BUCKET_A}
+        - env:
+            - {property: bucket, name: BUCKET_B}
+
+- id: X-CFG6-invalid-env-name
+  expect: fail
+  reason: "env variable name must start with a letter or underscore"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: gcs, access: [read]}
+    configuration:
+      env:
+        - {property: bucket, name: 1_BUCKET}
+

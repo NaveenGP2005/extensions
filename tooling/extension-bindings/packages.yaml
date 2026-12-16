@@ -591,6 +591,48 @@ packages:
         sourceDirectory: bindings/observability/rust
         languageVersion: 1.100.1
         publicationMode: github-tag
+  object-storage:
+    rootExtension: https://runtimeconditions.io/extensions/rc/object-storage/0.1.0/runtimeconditions.extension.yaml
+    coreProfileSchemaVersion: 0.4.0
+    languages:
+      go:
+        coordinate: runtimeconditions.io/x/rc/objectstorage
+        name: objectstorage
+        version: 0.1.0
+        sourceDirectory: bindings/object-storage/go
+        languageVersion: 1.25.0
+        publicationMode: github-tag
+      python:
+        coordinate: runtimeconditions-object-storage
+        name: runtimeconditions_object_storage
+        version: 0.1.0
+        sourceDirectory: bindings/object-storage/python
+        languageVersion: 3.12.10
+        publicationMode: registry
+        registryId: pypi
+      typescript:
+        coordinate: '@runtimeconditions/object-storage'
+        name: '@runtimeconditions/object-storage'
+        version: 0.1.0
+        sourceDirectory: bindings/object-storage/typescript
+        languageVersion: 20.19.6
+        publicationMode: registry
+        registryId: npm
+      java:
+        coordinate: io.runtimeconditions.bindings:runtimeconditions-object-storage
+        name: io.runtimeconditions.bindings.objectstorage
+        version: 0.1.0
+        sourceDirectory: bindings/object-storage/java
+        languageVersion: 21.0.12
+        publicationMode: registry
+        registryId: maven-central
+      rust:
+        coordinate: runtimeconditions-object-storage
+        name: runtimeconditions_object_storage
+        version: 0.1.0
+        sourceDirectory: bindings/object-storage/rust
+        languageVersion: 1.100.1
+        publicationMode: github-tag
   rabbitmq-service:
     rootExtension: https://runtimeconditions.io/extensions/rabbitmq/service/0.2.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
