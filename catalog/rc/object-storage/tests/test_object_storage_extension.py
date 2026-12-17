@@ -456,6 +456,34 @@ def test_examples_are_valid_profiles(release, validators):
             validators[item["interface"]["type"]].validate(item)
 
 
+def test_multi_bucket_profile_uses_named_conditions(release, validators):
+    profile = {
+        "apiVersion": "runtimeconditions.io/v1alpha1",
+        "kind": "RuntimeConditionsProfile",
+        "metadata": {"name": "etl-copy"},
+        "workload": {"uri": "https://example.com/etl-copy"},
+        "extensions": [release["metadata"]["id"] + ":" + release["metadata"]["version"]],
+        "conditions": [
+            {
+                "name": "input-bucket",
+                "kind": KIND,
+                "interface": {"type": "s3_compatible", "access": ["read"]},
+                "configuration": {"env": [{"property": "bucket", "name": "INPUT_BUCKET", "required": True}]},
+            },
+            {
+                "name": "output-bucket",
+                "kind": KIND,
+                "interface": {"type": "s3_compatible", "access": ["write"]},
+                "configuration": {"env": [{"property": "bucket", "name": "OUTPUT_BUCKET", "required": True}]},
+            },
+        ],
+    }
+    names = [item.get("name") for item in profile["conditions"]]
+    assert all(names) and len(set(names)) == len(names)
+    for item in profile["conditions"]:
+        validators[item["interface"]["type"]].validate(item)
+
+
 def test_readme_examples_pair_code_with_its_profile(validators):
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "aws.s3" in text
