@@ -215,6 +215,9 @@ needs a bump. Packages whose version is already published are folded into a
 list below it. The comment also appears when the merge only publishes new
 versions, so the table is seen.
 
+Rust crates are not part of this workflow; see
+[Publishing Rust crates](#publishing-rust-crates).
+
 Maven Central uploads are published by hand in the Portal unless
 `maven_auto_publish` (or `auto_publish` on `binding-publish-maven.yml`) is set.
 Then each upload is published once it passes validation, and the workflow waits
@@ -297,8 +300,10 @@ the version pinned under `languages.rust` in `toolchain.lock.yaml`. The generate
 support Rust 1.85 and later.
 
 Rust bindings are generated and committed by CI like the other languages, for every package
-with a `rust` entry in `packages.yaml`. Every package has one. Publishing Rust crates is not
-set up yet: each entry uses `publicationMode: github-tag`, and no workflow publishes or tags them. `ci/generate-rust.py` normalizes the model with `rc bindings normalize`, runs and
+with a `rust` entry in `packages.yaml`. Every package has one. A crate whose entry uses
+`publicationMode: registry` and `registryId: crates-io` is published to crates.io by hand
+(see [Publishing Rust crates](#publishing-rust-crates)); the others are not published.
+`ci/generate-rust.py` normalizes the model with `rc bindings normalize`, runs and
 verifies the emitter, adds the model and the root extension definition beside the binding
 manifest in `runtimeconditions/`, and writes two file manifests: one in
 `runtimeconditions/` for the resources, which a consumer can check inside a packaged
@@ -316,8 +321,9 @@ python tooling/extension-bindings/ci/generate-rust.py update --targets common-in
 ```
 
 A `rust` entry in `packages.yaml` looks like this (see `emitters/rust/CONTRACT.md`).
-`publicationMode: github-tag` only writes `publish = false` into `Cargo.toml`; no
-workflow tags or publishes Rust crates:
+`publicationMode: registry` with `registryId: crates-io` writes `publish = ["crates-io"]`
+into `Cargo.toml`. `publicationMode: github-tag` writes `publish = false`; no workflow
+tags or publishes those crates:
 
 ```yaml
 rust:
@@ -326,7 +332,8 @@ rust:
   version: 0.1.0
   sourceDirectory: bindings/common-integrations/rust
   languageVersion: 1.100.1
-  publicationMode: github-tag
+  publicationMode: registry
+  registryId: crates-io
 ```
 
 To run the emitter by hand, supply the normalized binding model, a package target, and
@@ -366,6 +373,50 @@ let declaration = service(&[
     &Region { value: "eu-west-1".to_owned() },
 ]);
 ```
+
+## Publishing Rust crates
+
+**Publish Rust bindings** (`binding-publish-crates.yml`) publishes the committed crates
+to crates.io. It runs only by hand, on `main`, and is not part of
+`binding-publish-all.yml` or the publishing setup card yet. It takes `targets` and
+`dry_run`, which is on by default. `targets` lists `package-key:rust` targets; empty or
+`all` takes every Rust entry with `registryId: crates-io` and leaves out the others.
+
+1. A check job reads each selected `Cargo.toml` and checks its name and version against
+   `packages.yaml`. A target named on its own whose entry is not published to crates.io,
+   or whose crate still says `publish = false`, is refused: switch its entry to
+   `publicationMode: registry` and `registryId: crates-io`, and let **Generate and
+   commit** regenerate it first. Versions already on crates.io are skipped. A crate that
+   depends on another binding crate needs that crate on crates.io already, or selected
+   in the same run.
+2. The check job then runs `cargo publish --workspace --dry-run` on the remaining crates in
+   one temporary workspace. cargo packages them in dependency order and builds each one
+   against the packaged `.crate` of its dependencies, so `env-configuration` is checked
+   against `common-integrations` before either is on crates.io.
+3. A real run publishes in a second job, in the `crates-io` environment, one crate at a
+   time with `cargo publish` in the checkout, dependencies first. cargo waits until a
+   version is in the crates.io index before the next crate is published.
+
+crates.io has no organisations, and trusted publishing works only for a crate that already
+exists. So the first version of a new crate is published with an API token, and later
+versions with trusted publishing, or with the API token when the crate has no trusted
+publisher yet. One-time setup:
+
+- Create the `crates-io` environment in the repository settings. Under deployment
+  branches, allow only `main`. Add the secret `CRATES_IO_TOKEN`: a crates.io API token
+  with the `publish-new` and `publish-update` scopes, limited to crates matching
+  `runtimeconditions-*`, with an expiry date.
+- After a crate's first release, add a trusted publisher in its crates.io settings
+  (Trusted Publishing): repository `runtimeconditions/extensions`, workflow
+  `binding-publish-crates.yml`, environment `crates-io`. Its next versions then use
+  the short-lived token from `rust-lang/crates-io-auth-action`. Until it has one, its new
+  versions are published with `CRATES_IO_TOKEN`, and the run summary names the trusted
+  publisher to add.
+
+Run it with `dry_run` first, then again with `dry_run` off. Locally, with the toolchain
+from `packages.yaml`, `python tooling/extension-bindings/ci/publish-crates.py --targets
+common-integrations:rust,env-configuration:rust` runs the same check; it never publishes
+without `--execute`.
 
 ## `rc bindings`
 

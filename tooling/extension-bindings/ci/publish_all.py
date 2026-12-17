@@ -55,7 +55,8 @@ WORKFLOWS = {
     "java": "binding-publish-maven.yml",
 }
 REGISTRIES = {"go": "GitHub tags", "python": "PyPI", "typescript": "npm", "java": "Maven Central"}
-# Only the generated languages that have a publish workflow. Rust bindings are generated but not published yet.
+# Only the generated languages this workflow publishes. Rust crates are published only by hand, with
+# binding-publish-crates.yml.
 LANGUAGES = {language: label for language, label in GENERATED_LANGUAGES.items() if language in WORKFLOWS}
 PUBLISHED, NEW_VERSION, FIRST_RELEASE = "published", "new version", "first release"
 

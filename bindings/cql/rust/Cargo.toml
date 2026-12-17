@@ -8,7 +8,7 @@ description = "Declares access to one existing keyspace through Cassandra Query 
 license = "Apache-2.0"
 repository = "https://github.com/runtimeconditions/extensions"
 readme = "README.md"
-publish = false
+publish = ["crates-io"]
 include = [
     "/src/**/*.rs",
     "/runtimeconditions/**",

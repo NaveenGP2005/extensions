@@ -176,7 +176,7 @@ def changes(root: Path, base: str, head: str) -> list[Package]:
     for target in chosen:
         key, language = target.split(":")
         if language not in REGISTRIES:
-            continue  # Rust bindings are generated but not published yet, so there is no registry to look at.
+            continue  # Rust crates are published only by hand, with binding-publish-crates.yml, so the card leaves them out.
         config = catalog[key]["languages"][language]
         found.append(Package(target, language, str(config["coordinate"]), str(config["version"])))
     return sorted(found, key=lambda item: (item.target.split(":")[0], LANGUAGE_ORDER.index(item.language)))

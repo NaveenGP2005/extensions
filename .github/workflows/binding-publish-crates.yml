@@ -1,0 +1,137 @@
+name: Publish Rust bindings
+
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: 'Comma-separated package-key:rust targets. Empty or all takes every Rust entry with registryId crates-io. A crate that another selected crate depends on is published first.'
+        type: string
+        default: ''
+      dry_run:
+        description: 'Package and build the crates without publishing them to crates.io'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: binding-publish-crates
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # Packages and builds every selected crate that crates.io does not have yet. It never sees a crates.io token.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      new: ${{ steps.check.outputs.new }}
+      updates: ${{ steps.check.outputs.updates }}
+    env:
+      INPUT_TARGETS: ${{ inputs.targets }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python for the publication helper
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+
+      - name: Install the helper dependency
+        run: python -m pip install --disable-pip-version-check PyYAML==6.0.3
+
+      - name: Find the catalog Rust version
+        id: rust
+        run: python tooling/extension-bindings/ci/generate-rust.py configure --targets "$INPUT_TARGETS"
+
+      # rustup comes with the runner. The crates are built with the exact release the catalog pins for them.
+      - name: Set up the pinned Rust
+        if: steps.rust.outputs.has-rust == 'true'
+        shell: bash
+        env:
+          RUST_VERSION: ${{ steps.rust.outputs.rust-version }}
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$RUST_VERSION" >> "$GITHUB_ENV"
+          actual="$(RUSTUP_TOOLCHAIN="$RUST_VERSION" rustc --version | cut -d ' ' -f 2)"
+          if [[ "$actual" != "$RUST_VERSION" ]]; then
+            echo "::error::the catalog pins Rust $RUST_VERSION but rustup selects $actual"
+            exit 1
+          fi
+
+      - name: Test the publication helper
+        run: python -m unittest discover -s tooling/extension-bindings/ci -p 'test_publish_crates.py'
+
+      - name: Package and build the committed crates that crates.io does not have yet
+        id: check
+        run: python tooling/extension-bindings/ci/publish-crates.py --targets "$INPUT_TARGETS"
+
+  publish:
+    # Publishes in its own job, in the crates-io environment, so only it can get a crates.io token, and only
+    # for a real run.
+    if: ${{ !inputs.dry_run && (needs.check.outputs.new != '0' || needs.check.outputs.updates != '0') }}
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: crates-io
+    permissions:
+      contents: read
+      # Trusted publishing: crates.io gives this workflow's OIDC identity a short-lived token for crates
+      # that list it as their trusted publisher.
+      id-token: write
+    env:
+      INPUT_TARGETS: ${{ inputs.targets }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python for the publication helper
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+
+      - name: Install the helper dependency
+        run: python -m pip install --disable-pip-version-check PyYAML==6.0.3
+
+      - name: Find the catalog Rust version
+        id: rust
+        run: python tooling/extension-bindings/ci/generate-rust.py configure --targets "$INPUT_TARGETS"
+
+      - name: Set up the pinned Rust
+        shell: bash
+        env:
+          RUST_VERSION: ${{ steps.rust.outputs.rust-version }}
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$RUST_VERSION" >> "$GITHUB_ENV"
+
+      # Only crates that are already on crates.io can use trusted publishing, so the token is asked for
+      # only when there are updates. The action revokes it when the job ends. If no crate lists this workflow
+      # as its trusted publisher yet, crates.io gives no token. This step then fails, and the updates are
+      # published with CRATES_IO_TOKEN instead; the run summary says which trusted publisher to add.
+      - name: Get a trusted publishing token from crates.io
+        id: auth
+        if: needs.check.outputs.updates != '0'
+        continue-on-error: true
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+      # The first version of a new crate is published with CRATES_IO_TOKEN, an API token of the crates-io
+      # environment, because crates.io cannot trust a workflow for a crate that does not exist yet. It is
+      # also the fallback for an update that the trusted publishing token cannot publish.
+      - name: Publish the committed crates that crates.io does not have yet
+        env:
+          CRATES_IO_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
+          CRATES_IO_TRUSTED_TOKEN: ${{ steps.auth.outputs.token }}
+        run: python tooling/extension-bindings/ci/publish-crates.py --targets "$INPUT_TARGETS" --execute

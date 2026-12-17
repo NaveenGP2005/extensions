@@ -8,7 +8,7 @@ description = "The everyday services most workloads depend on: web APIs, email, 
 license = "Apache-2.0"
 repository = "https://github.com/runtimeconditions/extensions"
 readme = "README.md"
-publish = false
+publish = ["crates-io"]
 include = [
     "/src/**/*.rs",
     "/runtimeconditions/**",

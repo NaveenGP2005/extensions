@@ -44,7 +44,8 @@ packages:
         version: 0.3.0
         sourceDirectory: bindings/aws-s3/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   aws-secrets-manager:
     rootExtension: https://runtimeconditions.io/extensions/aws/secrets-manager/0.1.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -86,7 +87,8 @@ packages:
         version: 0.1.0
         sourceDirectory: bindings/aws-secrets-manager/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   aws-sqs:
     rootExtension: https://runtimeconditions.io/extensions/aws/sqs/0.2.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -128,7 +130,8 @@ packages:
         version: 0.2.0
         sourceDirectory: bindings/aws-sqs/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   common-integrations:
     rootExtension: https://runtimeconditions.io/extensions/rc/common-integrations/v1alpha4/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -170,7 +173,8 @@ packages:
         version: 0.1.0
         sourceDirectory: bindings/common-integrations/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   env-configuration:
     rootExtension: https://runtimeconditions.io/extensions/rc/env-configuration/v1alpha4/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -212,7 +216,8 @@ packages:
         version: 0.1.0
         sourceDirectory: bindings/env-configuration/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   cql:
     rootExtension: https://runtimeconditions.io/extensions/rc/cql/0.1.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -254,7 +259,8 @@ packages:
         version: 0.1.0
         sourceDirectory: bindings/cql/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   file-system:
     rootExtension: https://runtimeconditions.io/extensions/rc/file-system/0.2.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -296,7 +302,8 @@ packages:
         version: 0.2.0
         sourceDirectory: bindings/file-system/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   google-analytics:
     rootExtension: https://runtimeconditions.io/extensions/google/analytics/0.2.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -338,7 +345,8 @@ packages:
         version: 0.2.0
         sourceDirectory: bindings/google-analytics/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   gpu:
     rootExtension: https://runtimeconditions.io/extensions/rc/gpu/0.2.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -380,7 +388,8 @@ packages:
         version: 0.2.0
         sourceDirectory: bindings/gpu/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   kafka-service:
     rootExtension: https://runtimeconditions.io/extensions/kafka/service/0.2.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -422,7 +431,8 @@ packages:
         version: 0.2.0
         sourceDirectory: bindings/kafka-service/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   kubernetes-api:
     rootExtension: https://runtimeconditions.io/extensions/kubernetes/api/0.2.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -464,7 +474,8 @@ packages:
         version: 0.2.0
         sourceDirectory: bindings/kubernetes-api/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   model:
     rootExtension: https://runtimeconditions.io/extensions/rc/model/0.1.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -506,7 +517,8 @@ packages:
         version: 0.1.0
         sourceDirectory: bindings/model/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   nats-service:
     rootExtension: https://runtimeconditions.io/extensions/nats/service/0.3.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -548,7 +560,8 @@ packages:
         version: 0.3.0
         sourceDirectory: bindings/nats-service/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   observability:
     rootExtension: https://runtimeconditions.io/extensions/rc/observability/0.2.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -590,7 +603,8 @@ packages:
         version: 0.2.0
         sourceDirectory: bindings/observability/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   object-storage:
     rootExtension: https://runtimeconditions.io/extensions/rc/object-storage/0.1.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -632,7 +646,8 @@ packages:
         version: 0.1.0
         sourceDirectory: bindings/object-storage/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   rabbitmq-service:
     rootExtension: https://runtimeconditions.io/extensions/rabbitmq/service/0.2.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -674,7 +689,8 @@ packages:
         version: 0.2.0
         sourceDirectory: bindings/rabbitmq-service/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   source-control:
     rootExtension: https://runtimeconditions.io/extensions/rc/source-control/0.2.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -716,7 +732,8 @@ packages:
         version: 0.2.0
         sourceDirectory: bindings/source-control/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
   vector-database:
     rootExtension: https://runtimeconditions.io/extensions/rc/vector-database/0.1.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
@@ -758,4 +775,5 @@ packages:
         version: 0.1.0
         sourceDirectory: bindings/vector-database/rust
         languageVersion: 1.100.1
-        publicationMode: github-tag
+        publicationMode: registry
+        registryId: crates-io
