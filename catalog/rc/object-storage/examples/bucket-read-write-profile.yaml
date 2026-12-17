@@ -22,13 +22,12 @@ conditions:
           name: S3_ENDPOINT_URL
           required: true
         - property: region
-          name: AWS_REGION
+          name: S3_REGION
         - property: accessKey
-          name: AWS_ACCESS_KEY_ID
+          name: S3_ACCESS_KEY_ID
           sensitive: true
           required: true
         - property: secretKey
-          name: AWS_SECRET_ACCESS_KEY
+          name: S3_SECRET_ACCESS_KEY
           sensitive: true
           required: true
-

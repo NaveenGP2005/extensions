@@ -1,14 +1,18 @@
 # Object storage extension
 
 Use this extension when your workload stores, reads, lists or deletes objects in
-an object store, such as Amazon S3, an S3-compatible store like MinIO or
-Cloudflare R2, Google Cloud Storage or Azure Blob Storage.
+an object store, such as an S3-compatible store like MinIO or Cloudflare R2,
+Google Cloud Storage or Azure Blob Storage.
 
 The profile comes from the code. A Condition of kind `rc.object_storage` says
 which object storage API your code uses, which portable actions it performs
 (`read`, `write`, `delete`, `list`), and what it fixes itself, such as
-path-style addressing or a hardcoded bucket name. Anything the code leaves open
-stays out of the Condition, and the platform decides it.
+path-style addressing, a fixed bucket name, or a hardcoded Azure Storage account
+name. Anything the code leaves open stays out of the Condition, and the platform
+decides it. When a workload uses more than one bucket or container (for example,
+reading inputs from one bucket and writing outputs to another), emit one named
+`rc.object_storage` Condition per distinct bucket or container, each with its
+own `access` list.
 
 The first release is [`0.1.0`](releases/0.1.0/runtimeconditions.extension.yaml).
 
@@ -27,27 +31,30 @@ S3.
 `aws.s3` does not address:
 
 1. **Single-API portability (`s3_compatible`, `gcs`, `azure_blob`)**: workloads
-   written against one object-store API (such as S3-compatible clients targeting
-   AWS S3, MinIO, Cloudflare R2, or Ceph RGW) that need portable `access`
-   permissions (`read`, `write`, `delete`, `list`), optional `pathStyle`
-   addressing, and explicit `configuration` environment-variable bindings for
-   bucket, endpoint, region, and credentials.
+   using an S3-compatible endpoint (MinIO, Cloudflare R2, Ceph RGW, DigitalOcean
+   Spaces), Google Cloud Storage, or Azure Blob Storage that need portable
+   `access` actions (`read`, `write`, `delete`, `list`), optional `pathStyle`
+   addressing or `accountName`, and explicit `configuration` environment-variable
+   bindings.
 2. **Multi-backend switching (`any`)**: workloads (such as Loki, GitLab, or
    cloud-agnostic storage layers) that switch across S3-compatible, Google Cloud
    Storage, and Azure Blob Storage at run time via `configuration.alternatives`,
    identifying each backend choice with `type` and an optional `selector`
    variable.
 
-Use `aws.s3` when an adapter needs exact Amazon S3 API operation granularity
-for AWS IAM policies or S3-only features; use `rc.object_storage` when your
-workload is portable across object-storage providers or multi-backend
-configurations.
+For S3 clients targeting AWS directly, profilers decide from the code alone:
+emit `rc.object_storage` (`s3_compatible`) only when the code sets a custom
+endpoint (`endpoint_url`, `BaseEndpoint`, `endpointOverride`, `endpoint`),
+explicitly configures addressing style (`addressing_style`, `UsePathStyle`,
+`forcePathStyle`), or uses a non-AWS S3 client (such as a MinIO SDK). Emit
+`aws.s3` for a default Amazon S3 SDK client targeting AWS directly. Never emit
+both for the same bucket.
 
 ## Interface types
 
 | Interface type | API / backend |
 | --- | --- |
-| `s3_compatible` | Amazon S3 or S3-compatible HTTP APIs (MinIO, Cloudflare R2, Ceph RGW, DigitalOcean Spaces) |
+| `s3_compatible` | S3-compatible HTTP APIs (MinIO, Cloudflare R2, Ceph RGW, DigitalOcean Spaces) or S3 clients with a custom endpoint or addressing style |
 | `gcs` | Google Cloud Storage API |
 | `azure_blob` | Azure Blob Storage API |
 | `any` | Object storage where the code does not fix one protocol or switches backends at run time |
@@ -57,13 +64,16 @@ configurations.
 | Field | Types | What it says |
 | --- | --- | --- |
 | `access` | all (required) | Portable actions performed on the store (`read`, `write`, `delete`, `list`), each listed once. |
-| `pathStyle` | `s3_compatible` | `true` when path-style S3 addressing is required (common with MinIO or local S3 endpoints). |
+| `pathStyle` | `s3_compatible` | `true` forces path-style URLs, `false` forces virtual-hosted-style URLs; leave it out unless the code sets the addressing style. |
 | `bucketName` | all | Fixed bucket or container name, only when hardcoded in application code. |
+| `accountName` | `azure_blob` | Fixed Azure Storage account name when hardcoded in code (including the `<account>` prefix in `https://<account>.blob.core.windows.net`). |
 
 ## Configuration
 
 `configuration` is optional and lists only the names of environment variables
-read by your code or SDK, never their values.
+explicitly read by application code, never their values. Omit implicit AWS,
+Google Cloud, and Azure core SDK default credential and region chains unless
+explicitly read in code.
 
 - Use `configuration.env` for a single set of environment variables.
 - Use `configuration.alternatives` for two or more independent sets. Under
@@ -73,14 +83,16 @@ read by your code or SDK, never their values.
 Each entry has `property` (camelCase), `name` (env var name), optional
 `sensitive` (`boolean`), and optional `required` (`boolean`). Known `property`
 values are `bucket`, `endpoint`, `region`, `pathStyle`, `accessKey`,
-`secretKey`, `credentials`, and `selector`. Other camelCase property names are
-allowed.
+`secretKey`, `accountName`, `connectionString`, `credentials`, and `selector`.
+Mark `connectionString` as `sensitive: true` when it embeds an account key or
+SAS token. A `selector` is the environment variable the code reads to pick which
+backend to use at run time. Other camelCase property names are allowed.
 
 ## Example: S3-compatible bucket with read and write access
 
-A Python service configures a `boto3` S3 client from environment variables with
-path-style addressing so it works seamlessly against MinIO as well as AWS S3,
-reading and writing artifact objects:
+A Python service configures a `boto3` S3 client from environment variables
+explicitly read in application code with path-style addressing so it works
+against MinIO or any S3-compatible store, reading and writing artifact objects:
 
 ```python
 import os
@@ -91,9 +103,9 @@ bucket = os.environ["OBJECT_STORAGE_BUCKET"]
 s3 = boto3.client(
     "s3",
     endpoint_url=os.environ["S3_ENDPOINT_URL"],
-    region_name=os.getenv("AWS_REGION"),
-    aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
-    aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
+    region_name=os.getenv("S3_REGION"),
+    aws_access_key_id=os.environ["S3_ACCESS_KEY_ID"],
+    aws_secret_access_key=os.environ["S3_SECRET_ACCESS_KEY"],
     config=Config(s3={"addressing_style": "path"}),
 )
 
@@ -128,13 +140,13 @@ conditions:
           name: S3_ENDPOINT_URL
           required: true
         - property: region
-          name: AWS_REGION
+          name: S3_REGION
         - property: accessKey
-          name: AWS_ACCESS_KEY_ID
+          name: S3_ACCESS_KEY_ID
           sensitive: true
           required: true
         - property: secretKey
-          name: AWS_SECRET_ACCESS_KEY
+          name: S3_SECRET_ACCESS_KEY
           sensitive: true
           required: true
 ```
@@ -142,20 +154,89 @@ conditions:
 ## Example: multi-backend object storage switched at run time
 
 A Go service switches between S3-compatible storage, Google Cloud Storage, and
-Azure Blob Storage based on `STORAGE_BACKEND`, performing reads, writes,
-listings, and deletes:
+Azure Blob Storage based on `STORAGE_BACKEND`, writing and reading an object on
+each backend:
 
 ```go
-switch os.Getenv("STORAGE_BACKEND") {
-case "s3":
-	// Uses S3_BUCKET, optional S3_ENDPOINT, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
-	return newS3Store(os.Getenv("S3_BUCKET"), os.Getenv("S3_ENDPOINT"))
-case "gcs":
-	// Uses GCS_BUCKET and optional GOOGLE_APPLICATION_CREDENTIALS
-	return newGCSStore(os.Getenv("GCS_BUCKET"))
-case "azure":
-	// Uses AZURE_CONTAINER and AZURE_STORAGE_ACCOUNT_URL
-	return newAzureBlobStore(os.Getenv("AZURE_CONTAINER"), os.Getenv("AZURE_STORAGE_ACCOUNT_URL"))
+package storage
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"os"
+
+	"cloud.google.com/go/storage"
+	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+)
+
+func roundTrip(ctx context.Context, key string, payload []byte) ([]byte, error) {
+	switch os.Getenv("STORAGE_BACKEND") {
+	case "s3":
+		cfg, err := config.LoadDefaultConfig(ctx)
+		if err != nil {
+			return nil, err
+		}
+		endpoint := os.Getenv("S3_ENDPOINT_URL")
+		bucket := os.Getenv("S3_BUCKET")
+		client := s3.NewFromConfig(cfg, func(o *s3.Options) {
+			o.BaseEndpoint = aws.String(endpoint)
+		})
+		if _, err := client.PutObject(ctx, &s3.PutObjectInput{
+			Bucket: aws.String(bucket), Key: aws.String(key), Body: bytes.NewReader(payload),
+		}); err != nil {
+			return nil, err
+		}
+		out, err := client.GetObject(ctx, &s3.GetObjectInput{
+			Bucket: aws.String(bucket), Key: aws.String(key),
+		})
+		if err != nil {
+			return nil, err
+		}
+		defer out.Body.Close()
+		return io.ReadAll(out.Body)
+
+	case "gcs":
+		client, err := storage.NewClient(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer client.Close()
+		bkt := client.Bucket(os.Getenv("GCS_BUCKET"))
+		wc := bkt.Object(key).NewWriter(ctx)
+		if _, err := wc.Write(payload); err != nil {
+			return nil, err
+		}
+		if err := wc.Close(); err != nil {
+			return nil, err
+		}
+		rc, err := bkt.Object(key).NewReader(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer rc.Close()
+		return io.ReadAll(rc)
+
+	default: // "azure"
+		client, err := azblob.NewClientFromConnectionString(os.Getenv("AZURE_STORAGE_CONNECTION_STRING"), nil)
+		if err != nil {
+			return nil, err
+		}
+		container := os.Getenv("AZURE_STORAGE_CONTAINER")
+		if _, err := client.UploadBuffer(ctx, container, key, payload, &azblob.UploadBufferOptions{}); err != nil {
+			return nil, err
+		}
+		get, err := client.DownloadStream(ctx, container, key, nil)
+		if err != nil {
+			return nil, err
+		}
+		retryReader := get.NewRetryReader(ctx, &azblob.RetryReaderOptions{})
+		defer retryReader.Close()
+		return io.ReadAll(retryReader)
+	}
 }
 ```
 
@@ -175,7 +256,7 @@ conditions:
     kind: rc.object_storage
     interface:
       type: any
-      access: [read, write, list, delete]
+      access: [read, write]
     configuration:
       alternatives:
         - type: s3_compatible
@@ -187,15 +268,8 @@ conditions:
               name: S3_BUCKET
               required: true
             - property: endpoint
-              name: S3_ENDPOINT
-            - property: region
-              name: AWS_REGION
-            - property: accessKey
-              name: AWS_ACCESS_KEY_ID
-              sensitive: true
-            - property: secretKey
-              name: AWS_SECRET_ACCESS_KEY
-              sensitive: true
+              name: S3_ENDPOINT_URL
+              required: true
         - type: gcs
           env:
             - property: selector
@@ -204,25 +278,24 @@ conditions:
             - property: bucket
               name: GCS_BUCKET
               required: true
-            - property: credentials
-              name: GOOGLE_APPLICATION_CREDENTIALS
-              sensitive: true
         - type: azure_blob
           env:
             - property: selector
               name: STORAGE_BACKEND
               required: true
             - property: bucket
-              name: AZURE_CONTAINER
+              name: AZURE_STORAGE_CONTAINER
               required: true
-            - property: endpoint
-              name: AZURE_STORAGE_ACCOUNT_URL
+            - property: connectionString
+              name: AZURE_STORAGE_CONNECTION_STRING
+              sensitive: true
               required: true
 ```
 
 ## What this extension does not say
 
 It does not hold endpoint URLs, credentials, or cloud account IDs, and it does
-not enumerate provider-specific IAM actions or bucket lifecycle/CORS policies.
-A bucket name appears in `bucketName` only when hardcoded in application code.
-
+not model creating or deleting buckets and containers, pre-signed URLs or SAS
+tokens, versioned object access, or bucket lifecycle and CORS policies. A bucket
+or container name appears in `bucketName` (and an Azure Storage account name in
+`accountName`) only when hardcoded in application code.
