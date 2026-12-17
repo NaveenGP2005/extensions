@@ -5,36 +5,48 @@ metadata:
   version: 0.1.0
   description: |-
     Use this extension when your workload reads, writes, lists or deletes objects in an object store, such as
-    Amazon S3, an S3-compatible store like MinIO or Cloudflare R2, Google Cloud Storage or Azure Blob Storage.
+    an S3-compatible store like MinIO or Cloudflare R2, Google Cloud Storage or Azure Blob Storage.
 
     The profile comes from the code. A Condition of kind rc.object_storage says which object storage API your
     code uses, which actions it performs (read, write, delete, list), and anything the code fixes itself, such as
-    path-style addressing or a fixed bucket name. Anything the code leaves open stays out of the Condition, and
-    the platform decides it.
+    path-style addressing, a fixed bucket name or an Azure Storage account name. Anything the code leaves open
+    stays out of the Condition, and the platform decides it. When a workload uses more than one bucket or
+    container (for example, reading inputs from one bucket and writing outputs to another), emit one named
+    rc.object_storage Condition per distinct bucket or container, each with its own access list.
 
     There are four interface types:
 
-    - s3_compatible: Amazon S3 or an S3-compatible service such as MinIO, Cloudflare R2, Ceph RGW or DigitalOcean
-      Spaces.
+    - s3_compatible: an S3-compatible endpoint such as MinIO, Cloudflare R2, Ceph RGW or DigitalOcean Spaces,
+      or an S3 client explicitly configured with a custom endpoint or addressing style.
     - gcs: Google Cloud Storage.
     - azure_blob: Azure Blob Storage.
     - any: your workload needs an object store without fixing which protocol or provider, or switches between
       backends at run time.
 
-    The configuration field lists only the names of environment variables your code or SDK reads (such as bucket,
-    endpoint, region, pathStyle, accessKey, secretKey, credentials or selector), never their values. When the
-    code picks a backend at run time, list each choice under configuration.alternatives.
+    The configuration field lists only the names of environment variables explicitly read by application code
+    (such as OBJECT_STORAGE_BUCKET for property bucket, S3_ENDPOINT_URL for property endpoint, or
+    AZURE_STORAGE_CONNECTION_STRING for property connectionString), never their values. Known property values
+    are bucket, endpoint, region, pathStyle, accessKey, secretKey, accountName, connectionString, credentials
+    and selector. Omit implicit AWS, Google Cloud and Azure core SDK default credential and region chains
+    unless explicitly read in code. When the code picks a backend at run time, list each choice under
+    configuration.alternatives.
 
-    For AWS-specific S3 API operations and IAM-level granularity on Amazon S3, use the aws.s3 extension instead.
+    For S3 clients targeting AWS directly: emit rc.object_storage (s3_compatible) only when the code sets a
+    custom endpoint (endpoint_url, BaseEndpoint, endpointOverride, endpoint), explicitly configures addressing
+    style (addressing_style, UsePathStyle, forcePathStyle), or uses a non-AWS S3 client (such as MinIO SDK);
+    emit aws.s3 for a default Amazon S3 SDK client targeting AWS directly; never emit both for the same
+    bucket. (aws.s3 lists Amazon S3 API operations.)
 spec:
   kinds:
     - name: rc.object_storage
       description: |-
         Your workload stores or retrieves objects in an object store using the interface type and access actions
-        listed in the Condition.
+        listed in the Condition. Emit one named Condition for each distinct bucket or container your workload
+        uses.
 
         Example: a service that uploads and downloads user exports from an S3-compatible bucket using path-style
-        URLs and environment variables for the bucket, endpoint, region and credentials.
+        URLs and environment variables explicitly read by the code for the bucket, endpoint, region and
+        credentials.
 
         ```condition
         kind: rc.object_storage
@@ -51,13 +63,13 @@ spec:
               name: S3_ENDPOINT_URL
               required: true
             - property: region
-              name: AWS_REGION
+              name: S3_REGION
             - property: accessKey
-              name: AWS_ACCESS_KEY_ID
+              name: S3_ACCESS_KEY_ID
               sensitive: true
               required: true
             - property: secretKey
-              name: AWS_SECRET_ACCESS_KEY
+              name: S3_SECRET_ACCESS_KEY
               sensitive: true
               required: true
         ```
@@ -65,8 +77,13 @@ spec:
     - name: s3_compatible
       targetKind: rc.object_storage
       description: |-
-        Your workload speaks the S3 object API to Amazon S3 or an S3-compatible service such as MinIO, Cloudflare
-        R2, Ceph RGW or DigitalOcean Spaces.
+        Your workload speaks the S3 object API to an S3-compatible service such as MinIO, Cloudflare R2, Ceph RGW
+        or DigitalOcean Spaces, or configures an S3 client for a custom endpoint or addressing style.
+
+        Emit rc.object_storage (s3_compatible) only when the code sets a custom endpoint (endpoint_url,
+        BaseEndpoint, endpointOverride, endpoint), explicitly configures addressing style (addressing_style,
+        UsePathStyle, forcePathStyle), or uses a non-AWS S3 client (such as MinIO SDK); emit aws.s3 for a
+        default Amazon S3 SDK client targeting AWS directly; never emit both for the same bucket.
 
         Example: a service that reads and writes objects in an S3-compatible bucket with path-style addressing.
 
@@ -85,13 +102,13 @@ spec:
               name: S3_ENDPOINT_URL
               required: true
             - property: region
-              name: AWS_REGION
+              name: S3_REGION
             - property: accessKey
-              name: AWS_ACCESS_KEY_ID
+              name: S3_ACCESS_KEY_ID
               sensitive: true
               required: true
             - property: secretKey
-              name: AWS_SECRET_ACCESS_KEY
+              name: S3_SECRET_ACCESS_KEY
               sensitive: true
               required: true
         ```
@@ -99,6 +116,7 @@ spec:
       targetKind: rc.object_storage
       description: |-
         Your workload uses the Google Cloud Storage API to read, write, list or delete objects in a GCS bucket.
+        Omit implicit Google Cloud ADC credential environment variables unless explicitly read in application code.
 
         Example: a batch job that reads input files from a fixed GCS bucket and writes processed outputs back.
 
@@ -108,19 +126,17 @@ spec:
           type: gcs
           access: [read, write]
           bucketName: analytics-exports
-        configuration:
-          env:
-            - property: credentials
-              name: GOOGLE_APPLICATION_CREDENTIALS
-              sensitive: true
         ```
     - name: azure_blob
       targetKind: rc.object_storage
       description: |-
-        Your workload uses the Azure Blob Storage API to read, write, list or delete blobs in a container.
+        Your workload uses the Azure Blob Storage API to read, write, list or delete blobs in a container. Set
+        accountName when a fixed Azure Storage account name is hardcoded in code (including the <account> prefix
+        in https://<account>.blob.core.windows.net), and omit it when configured via environment variables or
+        chosen by the platform.
 
-        Example: an ingestion worker that lists, reads and deletes incoming blobs from an Azure container named
-        in an environment variable.
+        Example: an ingestion worker that lists, reads and deletes incoming blobs from an Azure container using
+        a connection string and container name explicitly read from the environment.
 
         ```condition
         kind: rc.object_storage
@@ -129,8 +145,9 @@ spec:
           access: [read, list, delete]
         configuration:
           env:
-            - property: endpoint
-              name: AZURE_STORAGE_BLOB_ENDPOINT
+            - property: connectionString
+              name: AZURE_STORAGE_CONNECTION_STRING
+              sensitive: true
               required: true
             - property: bucket
               name: AZURE_STORAGE_CONTAINER
@@ -154,7 +171,7 @@ spec:
         kind: rc.object_storage
         interface:
           type: any
-          access: [read, write]
+          access: [read, write, list, delete]
         configuration:
           alternatives:
             - type: s3_compatible
@@ -166,14 +183,14 @@ spec:
                   name: S3_BUCKET
                   required: true
                 - property: endpoint
-                  name: S3_ENDPOINT
+                  name: S3_ENDPOINT_URL
                 - property: region
-                  name: AWS_REGION
+                  name: S3_REGION
                 - property: accessKey
-                  name: AWS_ACCESS_KEY_ID
+                  name: S3_ACCESS_KEY_ID
                   sensitive: true
                 - property: secretKey
-                  name: AWS_SECRET_ACCESS_KEY
+                  name: S3_SECRET_ACCESS_KEY
                   sensitive: true
             - type: gcs
               env:
@@ -183,67 +200,81 @@ spec:
                 - property: bucket
                   name: GCS_BUCKET
                   required: true
-                - property: credentials
-                  name: GOOGLE_APPLICATION_CREDENTIALS
-                  sensitive: true
             - type: azure_blob
               env:
                 - property: selector
                   name: STORAGE_BACKEND
                   required: true
                 - property: bucket
-                  name: AZURE_CONTAINER
+                  name: AZURE_STORAGE_CONTAINER
                   required: true
-                - property: endpoint
-                  name: AZURE_STORAGE_ACCOUNT_URL
+                - property: connectionString
+                  name: AZURE_STORAGE_CONNECTION_STRING
+                  sensitive: true
                   required: true
         ```
   interfaceFields:
     - name: access
       targetKind: rc.object_storage
       targetType: s3_compatible
-      description: Portable object actions your workload performs on the bucket (read, write, delete, list). List at
-        least one, each once.
+      description: Portable object actions your workload performs on the bucket (read, write, delete, list). Map
+        GetObject/HeadObject and CopyObject source to read; PutObject, multipart uploads and CopyObject destination
+        to write; DeleteObject/DeleteObjects to delete; ListObjectsV2/HeadBucket/BucketExists to list. Creating or
+        deleting buckets, pre-signed URLs and versioned object access are out of scope. List at least one, each
+        once.
     - name: pathStyle
       targetKind: rc.object_storage
       targetType: s3_compatible
-      description: Whether the client requires path-style S3 URLs instead of virtual-hosted-style URLs, such as for
-        MinIO or local S3-compatible endpoints. Leave it out if the code lets the SDK or environment decide.
+      description: true forces path-style S3 URLs (such as for MinIO or local S3-compatible endpoints), false forces
+        virtual-hosted-style URLs, and leave it out whenever the code lets the SDK or environment decide.
     - name: bucketName
       targetKind: rc.object_storage
       targetType: s3_compatible
       description: Fixed bucket name when the workload hardcodes a specific bucket. Leave it out to let the platform
-        choose or provide the bucket via configuration.
+        choose or supply it via configuration.
     - name: access
       targetKind: rc.object_storage
       targetType: gcs
-      description: Portable object actions your workload performs on the bucket (read, write, delete, list). List at
-        least one, each once.
+      description: Portable object actions your workload performs on the bucket (read, write, delete, list). Map
+        object downloads/metadata reads and copy sources to read; uploads, composes and copy destinations to write;
+        object deletes to delete; object listing and bucket existence checks to list. Creating or deleting buckets,
+        signed URLs and versioned object access are out of scope. List at least one, each once.
     - name: bucketName
       targetKind: rc.object_storage
       targetType: gcs
       description: Fixed bucket name when the workload hardcodes a specific bucket. Leave it out to let the platform
-        choose or provide the bucket via configuration.
+        choose or supply it via configuration.
     - name: access
       targetKind: rc.object_storage
       targetType: azure_blob
-      description: Portable object actions your workload performs on the container (read, write, delete, list). List at
-        least one, each once.
+      description: Portable object actions your workload performs on the container (read, write, delete, list). Map
+        blob downloads/properties reads and copy sources to read; blob uploads and copy destinations to write; blob
+        deletes to delete; blob listing and container existence checks to list. Creating or deleting containers, SAS
+        tokens and versioned blob access are out of scope. List at least one, each once.
     - name: bucketName
       targetKind: rc.object_storage
       targetType: azure_blob
       description: Fixed container name when the workload hardcodes a specific container. Leave it out to let the
-        platform choose or provide the container via configuration.
+        platform choose or supply it via configuration.
+    - name: accountName
+      targetKind: rc.object_storage
+      targetType: azure_blob
+      description: Fixed Azure Storage account name when hardcoded in code (including the <account> prefix in
+        https://<account>.blob.core.windows.net). Leave it out when configured via environment variables or chosen
+        by the platform.
     - name: access
       targetKind: rc.object_storage
       targetType: any
-      description: Portable object actions your workload performs on the object store (read, write, delete, list). List
-        at least one, each once.
+      description: Portable object actions your workload performs on the object store (read, write, delete, list). Map
+        GetObject/HeadObject and CopyObject source to read; PutObject, multipart uploads and CopyObject destination
+        to write; DeleteObject/DeleteObjects to delete; ListObjectsV2/HeadBucket/BucketExists to list. Creating or
+        deleting buckets and containers, pre-signed URLs or SAS tokens, and versioned object access are out of
+        scope. List at least one, each once.
     - name: bucketName
       targetKind: rc.object_storage
       targetType: any
       description: Fixed bucket or container name when the workload hardcodes one. Leave it out to let the platform
-        choose or provide it via configuration.
+        choose or supply it via configuration.
   fieldValues:
     - field: interface.access[]
       targetKind: rc.object_storage
@@ -254,10 +285,13 @@ spec:
         - delete
         - list
       valueDescriptions:
-        read: Read object contents or metadata from the bucket.
-        write: Upload, create or overwrite objects in the bucket.
-        delete: Remove objects from the bucket.
-        list: List object keys or prefixes in the bucket.
+        read: Read object contents or metadata (for example GetObject, HeadObject, CopyObject source). Versioned object
+          access and pre-signed URLs are out of scope.
+        write: Upload, create or overwrite objects (for example PutObject, multipart uploads, CopyObject destination).
+          Creating buckets is out of scope.
+        delete: Remove objects (for example DeleteObject, DeleteObjects). Deleting buckets is out of scope.
+        list: List object keys or prefixes, or check bucket presence (for example ListObjectsV2, HeadBucket,
+          BucketExists).
     - field: interface.access[]
       targetKind: rc.object_storage
       targetType: gcs
@@ -267,10 +301,12 @@ spec:
         - delete
         - list
       valueDescriptions:
-        read: Read object contents or metadata from the bucket.
-        write: Upload, create or overwrite objects in the bucket.
-        delete: Remove objects from the bucket.
-        list: List object names or prefixes in the bucket.
+        read: Read object contents or metadata (including copy sources). Versioned object access and signed URLs are out
+          of scope.
+        write: Upload, create or overwrite objects (including composes and copy destinations). Creating buckets is out
+          of scope.
+        delete: Remove objects. Deleting buckets is out of scope.
+        list: List object names or prefixes, or check bucket presence.
     - field: interface.access[]
       targetKind: rc.object_storage
       targetType: azure_blob
@@ -280,10 +316,11 @@ spec:
         - delete
         - list
       valueDescriptions:
-        read: Read blob contents or properties from the container.
-        write: Upload, create or overwrite blobs in the container.
-        delete: Remove blobs from the container.
-        list: List blob names or prefixes in the container.
+        read: Read blob contents or properties (including copy sources). Versioned blob access and SAS tokens are out of
+          scope.
+        write: Upload, create or overwrite blobs (including copy destinations). Creating containers is out of scope.
+        delete: Remove blobs. Deleting containers is out of scope.
+        list: List blob names or prefixes, or check container presence.
     - field: interface.access[]
       targetKind: rc.object_storage
       targetType: any
@@ -293,10 +330,14 @@ spec:
         - delete
         - list
       valueDescriptions:
-        read: Read object contents or metadata from the store.
-        write: Upload, create or overwrite objects in the store.
-        delete: Remove objects from the store.
-        list: List object keys or prefixes in the store.
+        read: Read object contents or metadata (for example GetObject, HeadObject, CopyObject source). Versioned object
+          access and pre-signed URLs or SAS tokens are out of scope.
+        write: Upload, create or overwrite objects (for example PutObject, multipart uploads, CopyObject destination).
+          Creating buckets and containers is out of scope.
+        delete: Remove objects (for example DeleteObject, DeleteObjects). Deleting buckets and containers is out of
+          scope.
+        list: List object keys or prefixes, or check bucket or container presence (for example ListObjectsV2, HeadBucket,
+          BucketExists).
   conditionFields:
     - name: configuration
       appliesToKinds: [rc.object_storage]
@@ -305,8 +346,10 @@ spec:
         - gcs
         - azure_blob
         - any
-      description: Optional. The environment variables that your code, or the SDK it uses, reads to reach the object
-        store, such as bucket, endpoint, region or credentials. Names only, never values.
+      description: Optional. Lists only the names of environment variables explicitly read by application code (for
+        example OBJECT_STORAGE_BUCKET for property bucket, S3_ENDPOINT_URL for property endpoint, or
+        AZURE_STORAGE_CONNECTION_STRING for property connectionString), never their values. Omit implicit AWS, Google
+        Cloud and Azure core SDK default credential and region chains unless explicitly read in code.
   schemas:
     - id: rc-object-storage-s3-compatible
       appliesToKind: rc.object_storage
@@ -335,11 +378,16 @@ spec:
                   type: string
                   enum: [read, write, delete, list]
                   description: One portable object storage action (read, write, delete or list).
-                description: Portable object actions your workload performs on the bucket. List at least one, each once.
+                description: Portable object actions your workload performs on the bucket (read, write, delete, list).
+                  Map GetObject/HeadObject and CopyObject source to read; PutObject, multipart uploads and CopyObject
+                  destination to write; DeleteObject/DeleteObjects to delete; ListObjectsV2/HeadBucket/BucketExists to
+                  list. Creating or deleting buckets, pre-signed URLs and versioned object access are out of scope. List
+                  at least one, each once.
               pathStyle:
                 type: boolean
-                description: True when the client requires path-style S3 URLs, such as for MinIO or local S3-compatible
-                  endpoints.
+                description: true forces path-style S3 URLs (such as for MinIO or local S3-compatible endpoints), false
+                  forces virtual-hosted-style URLs, and leave it out whenever the code lets the SDK or environment
+                  decide.
               bucketName:
                 type: string
                 minLength: 1
@@ -358,8 +406,8 @@ spec:
         properties:
           configuration:
             $ref: '#/$defs/configuration'
-            description: Optional. The environment variables that your code or SDK reads to reach the S3-compatible
-              object store. Names only, never values.
+            description: Optional. Lists only the names of environment variables explicitly read by application code to
+              reach the S3-compatible object store, never their values.
         additionalProperties: true
         $defs:
           configuration:
@@ -404,7 +452,8 @@ spec:
                 type: string
                 pattern: ^[a-z][a-zA-Z0-9]*$
                 description: 'Which setting the variable holds, in camelCase. Known values: bucket, endpoint, region,
-                  pathStyle, accessKey, secretKey, credentials, selector. Other values are allowed.'
+                  pathStyle, accessKey, secretKey, accountName, connectionString, credentials, selector. Mark
+                  connectionString as sensitive when it embeds an account key or SAS token. Other values are allowed.'
               name:
                 type: string
                 pattern: ^[A-Za-z_][A-Za-z0-9_]*$
@@ -445,7 +494,11 @@ spec:
                   type: string
                   enum: [read, write, delete, list]
                   description: One portable object storage action (read, write, delete or list).
-                description: Portable object actions your workload performs on the bucket. List at least one, each once.
+                description: Portable object actions your workload performs on the bucket (read, write, delete, list).
+                  Map object downloads/metadata reads and copy sources to read; uploads, composes and copy destinations
+                  to write; object deletes to delete; object listing and bucket existence checks to list. Creating or
+                  deleting buckets, signed URLs and versioned object access are out of scope. List at least one, each
+                  once.
               bucketName:
                 type: string
                 minLength: 1
@@ -464,8 +517,8 @@ spec:
         properties:
           configuration:
             $ref: '#/$defs/configuration'
-            description: Optional. The environment variables that your code or SDK reads to reach Google Cloud Storage.
-              Names only, never values.
+            description: Optional. Lists only the names of environment variables explicitly read by application code to
+              reach Google Cloud Storage, never their values.
         additionalProperties: true
         $defs:
           configuration:
@@ -510,11 +563,12 @@ spec:
                 type: string
                 pattern: ^[a-z][a-zA-Z0-9]*$
                 description: 'Which setting the variable holds, in camelCase. Known values: bucket, endpoint, region,
-                  pathStyle, accessKey, secretKey, credentials, selector. Other values are allowed.'
+                  pathStyle, accessKey, secretKey, accountName, connectionString, credentials, selector. Mark
+                  connectionString as sensitive when it embeds an account key or SAS token. Other values are allowed.'
               name:
                 type: string
                 pattern: ^[A-Za-z_][A-Za-z0-9_]*$
-                description: The name of the environment variable, such as GOOGLE_APPLICATION_CREDENTIALS.
+                description: The name of the environment variable, such as GCS_BUCKET.
               sensitive:
                 type: boolean
                 description: true if the value is secret.
@@ -551,13 +605,22 @@ spec:
                   type: string
                   enum: [read, write, delete, list]
                   description: One portable object storage action (read, write, delete or list).
-                description: Portable object actions your workload performs on the container. List at least one, each
+                description: Portable object actions your workload performs on the container (read, write, delete, list).
+                  Map blob downloads/properties reads and copy sources to read; blob uploads and copy destinations to
+                  write; blob deletes to delete; blob listing and container existence checks to list. Creating or
+                  deleting containers, SAS tokens and versioned blob access are out of scope. List at least one, each
                   once.
               bucketName:
                 type: string
                 minLength: 1
                 description: Fixed container name when the workload hardcodes a specific container. Leave it out to let
                   the platform choose or supply it via configuration.
+              accountName:
+                type: string
+                minLength: 1
+                description: Fixed Azure Storage account name when hardcoded in code (including the <account> prefix in
+                  https://<account>.blob.core.windows.net). Leave it out when configured via environment variables or
+                  chosen by the platform.
             additionalProperties: true
             description: What your workload needs from Azure Blob Storage.
         additionalProperties: true
@@ -571,8 +634,8 @@ spec:
         properties:
           configuration:
             $ref: '#/$defs/configuration'
-            description: Optional. The environment variables that your code or SDK reads to reach Azure Blob Storage.
-              Names only, never values.
+            description: Optional. Lists only the names of environment variables explicitly read by application code to
+              reach Azure Blob Storage, never their values.
         additionalProperties: true
         $defs:
           configuration:
@@ -617,11 +680,12 @@ spec:
                 type: string
                 pattern: ^[a-z][a-zA-Z0-9]*$
                 description: 'Which setting the variable holds, in camelCase. Known values: bucket, endpoint, region,
-                  pathStyle, accessKey, secretKey, credentials, selector. Other values are allowed.'
+                  pathStyle, accessKey, secretKey, accountName, connectionString, credentials, selector. Mark
+                  connectionString as sensitive when it embeds an account key or SAS token. Other values are allowed.'
               name:
                 type: string
                 pattern: ^[A-Za-z_][A-Za-z0-9_]*$
-                description: The name of the environment variable, such as AZURE_STORAGE_BLOB_ENDPOINT.
+                description: The name of the environment variable, such as AZURE_STORAGE_CONNECTION_STRING.
               sensitive:
                 type: boolean
                 description: true if the value is secret.
@@ -658,8 +722,11 @@ spec:
                   type: string
                   enum: [read, write, delete, list]
                   description: One portable object storage action (read, write, delete or list).
-                description: Portable object actions your workload performs on the object store. List at least one, each
-                  once.
+                description: Portable object actions your workload performs on the object store (read, write, delete,
+                  list). Map GetObject/HeadObject and CopyObject source to read; PutObject, multipart uploads and
+                  CopyObject destination to write; DeleteObject/DeleteObjects to delete;
+                  ListObjectsV2/HeadBucket/BucketExists to list. Creating or deleting buckets and containers, pre-signed
+                  URLs or SAS tokens, and versioned object access are out of scope. List at least one, each once.
               bucketName:
                 type: string
                 minLength: 1
@@ -678,8 +745,8 @@ spec:
         properties:
           configuration:
             $ref: '#/$defs/configuration'
-            description: Optional. The environment variables that your code or SDK reads to reach the object store.
-              Names only, never values.
+            description: Optional. Lists only the names of environment variables explicitly read by application code to
+              reach the object store, never their values.
         additionalProperties: true
         $defs:
           configuration:
@@ -732,7 +799,8 @@ spec:
                 type: string
                 pattern: ^[a-z][a-zA-Z0-9]*$
                 description: 'Which setting the variable holds, in camelCase. Known values: bucket, endpoint, region,
-                  pathStyle, accessKey, secretKey, credentials, selector. Other values are allowed.'
+                  pathStyle, accessKey, secretKey, accountName, connectionString, credentials, selector. Mark
+                  connectionString as sensitive when it embeds an account key or SAS token. Other values are allowed.'
               name:
                 type: string
                 pattern: ^[A-Za-z_][A-Za-z0-9_]*$
@@ -746,4 +814,3 @@ spec:
                   code or SDK can do without it.
             additionalProperties: false
             description: One environment variable and the setting it holds.
-

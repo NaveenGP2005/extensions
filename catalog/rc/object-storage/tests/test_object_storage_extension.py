@@ -21,7 +21,8 @@ ALL_TYPES = ["s3_compatible", "gcs", "azure_blob", "any"]
 CONCRETE_TYPES = [name for name in ALL_TYPES if name != "any"]
 ACCESS_VALUES = ["read", "write", "delete", "list"]
 ENV_PROPERTIES = [
-    "bucket", "endpoint", "region", "pathStyle", "accessKey", "secretKey", "credentials", "selector",
+    "bucket", "endpoint", "region", "pathStyle", "accessKey", "secretKey", "accountName", "connectionString",
+    "credentials", "selector",
 ]
 README_CODE_LANGUAGES = {"python", "go", "typescript", "javascript", "java", "rust"}
 
@@ -38,6 +39,8 @@ def fields_of(interface_type):
     fields = {"access", "bucketName"}
     if interface_type == "s3_compatible":
         fields.add("pathStyle")
+    if interface_type == "azure_blob":
+        fields.add("accountName")
     return fields
 
 
@@ -193,7 +196,7 @@ def test_interface_fields_match_the_schemas(release):
         assert set(properties) == set(declared) | {"type"}
         assert properties["type"]["const"] == interface_type
         for name, description in declared.items():
-            assert description
+            assert properties[name]["description"] == description
 
 
 def test_closed_lists_match_the_schema_enums(release):
@@ -239,6 +242,14 @@ def test_path_style_only_on_s3_compatible(validators):
         assert not validators["s3_compatible"].is_valid(condition("s3_compatible", pathStyle=bad))
     for interface_type in ("gcs", "azure_blob", "any"):
         assert not validators[interface_type].is_valid(condition(interface_type, pathStyle=True))
+
+
+def test_account_name_only_on_azure_blob(validators):
+    validators["azure_blob"].validate(condition("azure_blob", accountName="mystorageacct"))
+    for bad in ("", 123, None, True):
+        assert not validators["azure_blob"].is_valid(condition("azure_blob", accountName=bad))
+    for interface_type in ("s3_compatible", "gcs", "any"):
+        assert not validators[interface_type].is_valid(condition(interface_type, accountName="mystorageacct"))
 
 
 @pytest.mark.parametrize("interface_type", ALL_TYPES)
@@ -297,7 +308,7 @@ def test_configuration_accepts_any_setting(validators, interface_type):
         {
             "property": prop,
             "name": "STORAGE_" + prop.upper(),
-            "sensitive": prop in ("accessKey", "secretKey", "credentials"),
+            "sensitive": prop in ("accessKey", "secretKey", "credentials", "connectionString"),
             "required": True,
         }
         for prop in ENV_PROPERTIES + ["customSetting"]
