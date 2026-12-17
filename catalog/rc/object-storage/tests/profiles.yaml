@@ -216,7 +216,7 @@
 
 # ---------------- any ----------------
 - id: ANY01-python-multi-backend-switch
-  source: https://boto3.amazonaws.com/v1/documentation/api/latest/reference/services/s3.html
+  source: https://docs.aws.amazon.com/boto3/latest/guide/configuration.html and https://docs.cloud.google.com/storage/docs/uploading-objects and https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-python (written for these tests)
   code: |
     import os
     import boto3
@@ -234,11 +234,13 @@
         blob = bucket.blob("doc.txt")
         blob.upload_from_string("hi")
         blob.download_as_bytes()
-    else:
+    elif backend == "azure":
         service = BlobServiceClient.from_connection_string(os.environ["AZURE_STORAGE_CONNECTION_STRING"])
         container = service.get_container_client(os.environ["AZURE_STORAGE_CONTAINER"])
         container.upload_blob(name="doc.txt", data=b"hi", overwrite=True)
         container.download_blob("doc.txt").readall()
+    else:
+        raise ValueError(f"unsupported STORAGE_BACKEND: {backend!r}")
   note: "Multi-backend runtime switch using interface.type: any and configuration.alternatives[].type."
   condition:
     name: object-store

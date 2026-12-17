@@ -163,6 +163,7 @@ package storage
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"os"
 
@@ -174,7 +175,8 @@ import (
 )
 
 func roundTrip(ctx context.Context, key string, payload []byte) ([]byte, error) {
-	switch os.Getenv("STORAGE_BACKEND") {
+	backend := os.Getenv("STORAGE_BACKEND")
+	switch backend {
 	case "s3":
 		cfg, err := config.LoadDefaultConfig(ctx)
 		if err != nil {
@@ -220,7 +222,7 @@ func roundTrip(ctx context.Context, key string, payload []byte) ([]byte, error) 
 		defer rc.Close()
 		return io.ReadAll(rc)
 
-	default: // "azure"
+	case "azure":
 		client, err := azblob.NewClientFromConnectionString(os.Getenv("AZURE_STORAGE_CONNECTION_STRING"), nil)
 		if err != nil {
 			return nil, err
@@ -236,6 +238,9 @@ func roundTrip(ctx context.Context, key string, payload []byte) ([]byte, error) 
 		retryReader := get.NewRetryReader(ctx, &azblob.RetryReaderOptions{})
 		defer retryReader.Close()
 		return io.ReadAll(retryReader)
+
+	default:
+		return nil, fmt.Errorf("unsupported STORAGE_BACKEND: %q", backend)
 	}
 }
 ```

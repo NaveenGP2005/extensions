@@ -171,7 +171,7 @@ spec:
         kind: rc.object_storage
         interface:
           type: any
-          access: [read, write, list, delete]
+          access: [read, write]
         configuration:
           alternatives:
             - type: s3_compatible
@@ -184,14 +184,7 @@ spec:
                   required: true
                 - property: endpoint
                   name: S3_ENDPOINT_URL
-                - property: region
-                  name: S3_REGION
-                - property: accessKey
-                  name: S3_ACCESS_KEY_ID
-                  sensitive: true
-                - property: secretKey
-                  name: S3_SECRET_ACCESS_KEY
-                  sensitive: true
+                  required: true
             - type: gcs
               env:
                 - property: selector
