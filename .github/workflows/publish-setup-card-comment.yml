@@ -1,14 +1,25 @@
 name: Publishing setup card comment
 
-# Posts the card that publish-setup-card.yml saved, as one comment on its pull
-# request, and updates that comment on later pushes. It is created when
-# something needs doing; once it exists it is kept up to date, so it also says
-# when everything is set up.
+# Posts the card for publish-setup-card.yml as one comment on its pull request,
+# and updates that comment on later pushes. It is created when something needs
+# doing; once it exists it is kept up to date, so it also says when everything
+# is set up.
 #
 # workflow_run runs this file from main with a token that can comment, also
-# for pull requests from forks, which pull_request cannot. It checks nothing
-# out and runs nothing from the pull request. The artifact is treated as text:
-# the card becomes the comment body, and the flag must be true or false.
+# for pull requests from forks, which pull_request cannot. A pull request can
+# change publish-setup-card.yml and publish_setup.py, so the artifact is data
+# that is not trusted: publish_setup_card.py, checked out from main, checks
+# every value and writes the card itself. The repository comes from
+# github.repository, and the workflow files and environments from
+# publish_setup_card.py on main, never from the artifact. Data that fails a
+# check gives a short fixed note instead of a card. Nothing from the pull
+# request runs here.
+#
+# Until this file and publish_setup_card.py are on main, main still runs the
+# older comment job, which expects a Markdown card, so the pull request that
+# brings them gets no card. After that, a pull request whose branch still has
+# the older publish_setup.py saves Markdown instead of data and gets the
+# "not valid" note until it is updated from main.
 
 on:
   workflow_run:
@@ -17,6 +28,11 @@ on:
 
 permissions: {}
 
+# One comment run per branch at a time, so two runs never both post a new comment.
+concurrency:
+  group: publish-setup-card-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
 jobs:
   comment:
     if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
@@ -24,9 +40,23 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read
+      contents: read
       pull-requests: write
     steps:
-      - name: Download the card
+      # From main, not from the pull request.
+      - name: Check out the card script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: tooling/extension-bindings/ci/publish_setup_card.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+
+      - name: Download the card data
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: publish-setup-card
@@ -34,27 +64,52 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
-      # A fork's pull request is not listed on the run, so it is found by its
-      # branch and must still point at the commit the card was made for.
+      - name: Check the data and write the card
+        id: card
+        shell: bash
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python -I tooling/extension-bindings/ci/publish_setup_card.py \
+            --data "$RUNNER_TEMP/card/card.json" --repository "$REPO" --output "$RUNNER_TEMP/comment.md"
+
+      # A pull request from this repository is listed on the run. One from a
+      # fork is not, so it is found by its branch. Either way it must still be
+      # open and point at the commit the card was made for. The number never
+      # comes from the artifact.
       - name: Post or update the comment
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
+          RUN_PULLS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
           HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          NEEDED: ${{ steps.card.outputs.needed }}
         run: |
           set -euo pipefail
-          card="$RUNNER_TEMP/card/card.md"
-          needed="$(sed -n 's/^needed=//p' "$RUNNER_TEMP/card/outputs")"
-          if [[ "$needed" != true && "$needed" != false ]]; then
-            echo "The card's flag is neither true nor false." >&2
+          card="$RUNNER_TEMP/comment.md"
+          if [[ ! "$HEAD_SHA" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ || ! "$REPO_ID" =~ ^[0-9]+$ ]]; then
+            echo "The run has an unexpected commit or repository id." >&2
             exit 1
           fi
-          number="$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$HEAD_OWNER:$HEAD_BRANCH" \
-            --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number" | head -n 1)"
-          if [[ -z "$number" ]]; then
+          if [[ "$NEEDED" != true && "$NEEDED" != false ]]; then
+            echo "The card step did not say whether the card is needed." >&2
+            exit 1
+          fi
+          number="$(jq -r --arg sha "$HEAD_SHA" --argjson id "$REPO_ID" \
+            'first(.[]? | select(.head.sha == $sha and .base.repo.id == $id) | .number) // empty' <<< "$RUN_PULLS")"
+          if [[ -n "$number" ]]; then
+            number="$(gh api "repos/$REPO/pulls/$number" \
+              --jq "select(.state == \"open\" and .head.sha == \"$HEAD_SHA\" and .base.repo.id == $REPO_ID) | .number")"
+          elif [[ -n "$HEAD_OWNER" && -n "$HEAD_BRANCH" ]]; then
+            number="$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$HEAD_OWNER:$HEAD_BRANCH" \
+              --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number" | head -n 1)"
+          fi
+          if [[ ! "$number" =~ ^[0-9]+$ ]]; then
             echo "No open pull request points at $HEAD_SHA any more; a newer run will comment."
             exit 0
           fi
@@ -63,6 +118,6 @@ jobs:
             | head -n 1)"
           if [[ -n "$existing" ]]; then
             gh api --method PATCH "repos/$REPO/issues/comments/$existing" -F "body=@$card" > /dev/null
-          elif [[ "$needed" == true ]]; then
+          elif [[ "$NEEDED" == true ]]; then
             gh api "repos/$REPO/issues/$number/comments" -F "body=@$card" > /dev/null
           fi

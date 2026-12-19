@@ -1,7 +1,9 @@
 """Tell maintainers which registry setup a pull request needs before its packages publish.
 
 publish-setup-card.yml runs this on every pull request that can change
-generated bindings, and publish-setup-card-comment.yml posts the result as one
+generated bindings. It saves what it found as data (card.json), not as text.
+publish-setup-card-comment.yml checks that data with publish_setup_card.py
+from the default branch, writes the card from it, and posts the card as one
 comment, which later pushes update in place.
 
 The pull request's packages are the targets a push to main would regenerate
@@ -52,28 +54,18 @@ from typing import Callable, TypeVar
 
 import yaml
 
-from generation import CATALOG_FILE, _yaml_at, automatic_targets, write_outputs
+from generation import CATALOG_FILE, automatic_targets
+from publish_setup_card import (  # noqa: F401 (the states and names are used through this module too)
+    ACTION, CRATES_ENVIRONMENT, CRATES_NEW, CRATES_NO_TRUST, CRATES_WORKFLOW, LANGUAGE_ORDER, MARKER, NPM_NEW,
+    NPM_NO_TRUST, NPM_STAGED, NPM_WORKFLOW, PUBLISHED, PYPI_ENVIRONMENT, PYPI_NEW, PYPI_WORKFLOW, READY, REGISTRIES,
+    SCHEMA, needed as card_needed, parse, render, trust_command as card_trust_command, version_order,
+)
 
-MARKER = "<!-- publish-setup-card -->"
 OWNER, REPOSITORY = "runtimeconditions", "extensions"
-NPM_WORKFLOW = "binding-publish-npm.yml"
-PYPI_WORKFLOW, PYPI_ENVIRONMENT = "binding-publish-pypi.yml", "pypi"
-CRATES_WORKFLOW, CRATES_ENVIRONMENT = "binding-publish-crates.yml", "crates-io"
 CRATES_REGISTRY_ID = "crates-io"
 STAGE_PLACEHOLDER = "0.0.0-stage"
 # crates.io asks automated clients to say who they are and how to reach them.
 USER_AGENT = f"{OWNER}-{REPOSITORY}-ci (https://github.com/{OWNER}/{REPOSITORY})"
-
-# What a package needs, from most to least urgent.
-PYPI_NEW = "pypi-new"  # add a pending publisher before publishing
-NPM_STAGED = "npm-staged"  # approve the staged first release before publishing
-NPM_NO_TRUST = "npm-no-trust"  # add a trusted publisher before publishing
-NPM_NEW = "npm-new"  # nothing before the merge; approve and add trust after it
-CRATES_NO_TRUST = "crates-no-trust"  # published with the token until a trusted publisher is added
-CRATES_NEW = "crates-new"  # nothing before the merge; add trust after the first release
-READY = "ready"
-PUBLISHED = "published"  # this version is out already, nothing to publish
-ACTION = {PYPI_NEW, NPM_STAGED, NPM_NO_TRUST}
 
 Fetch = Callable[[str], bytes | None]
 
@@ -179,10 +171,6 @@ def packages(root: Path, base: str, head: str) -> list[Package]:
     return found
 
 
-REGISTRIES = {"go": "Go", "python": "PyPI", "typescript": "npm", "java": "Maven Central", "rust": "crates.io"}
-LANGUAGE_ORDER = list(REGISTRIES)
-
-
 @dataclass(frozen=True)
 class Change:
     """What one package's registry looks like now, and the version the merge leads to."""
@@ -207,10 +195,6 @@ def changes(root: Path, base: str, head: str) -> list[Package]:
             continue  # Nothing publishes it, so the merge changes no registry.
         found.append(Package(target, language, str(config["coordinate"]), str(config["version"])))
     return sorted(found, key=lambda item: (item.target.split(":")[0], LANGUAGE_ORDER.index(item.language)))
-
-
-def version_order(version: str) -> tuple:
-    return tuple(int(part) if part.isdigit() else -1 for part in re.split(r"[.-]", version))
 
 
 def newest(versions: set[str]) -> str | None:
@@ -264,53 +248,6 @@ def look_up_changes(found: list[Package], get: Fetch = fetch) -> list[Change]:
                       package.version in versions)
 
     return gather(found, change)
-
-
-def older(change: Change) -> bool:
-    """The version is not published, but the registry already has a newer one, so the version needs a bump."""
-    return not change.published and change.latest is not None and \
-        version_order(change.version) < version_order(change.latest)
-
-
-def what_happens(change: Change) -> str:
-    if change.published:
-        return "already published; nothing to publish"
-    if older(change):
-        return f"⚠️ older than {change.latest} on the registry; bump the version in packages.yaml"
-    if change.latest is None:
-        how = {
-            "typescript": ", staged for approval on npmjs.com",
-            "rust": f", published with the {CRATES_ENVIRONMENT} environment token",
-        }
-        return f"first release{how.get(change.language, '')}"
-    return f"publishes {change.version}"
-
-
-def changes_table(found: list[Change]) -> list[str]:
-    """New versions in a table; packages whose version is already out are folded away, since a change to shared
-    tooling regenerates every package."""
-    key = lambda item: item.target.split(":")[0]  # noqa: E731
-    lines = ["", "#### After the merge", ""]
-    publishing = [item for item in found if not item.published]
-    if publishing:
-        lines += ["| Package | Registry | Now | After the merge | What happens |", "| --- | --- | --- | --- | --- |"]
-        lines += [
-            f"| {key(item)} | {REGISTRIES[item.language]} | {item.latest or '—'} | {item.version} | {what_happens(item)} |"
-            for item in publishing
-        ]
-    else:
-        lines.append("No new versions: every regenerated package keeps a version its registry already has.")
-    same = [item for item in found if item.published]
-    if same:
-        lines += [
-            "",
-            f"<details><summary>Regenerated, version already published ({len(same)})</summary>",
-            "",
-            *[f"- {key(item)} on {REGISTRIES[item.language]}: {item.version}" for item in same],
-            "",
-            "</details>",
-        ]
-    return lines
 
 
 def npm_state(package: Package, get: Fetch) -> str:
@@ -378,155 +315,35 @@ def inspect(found: list[Package], get: Fetch = fetch) -> list[Finding]:
     return gather(found, state)
 
 
-def trust_command(names: list[str]) -> str:
-    flags = f"--file {NPM_WORKFLOW} --repo {OWNER}/{REPOSITORY} --allow-publish --allow-stage-publish --yes"
-    if len(names) == 1:
-        return f"npm trust github {names[0]} {flags}"
-    return "\n".join(
-        [
-            f"for p in {' '.join(names)}; do",
-            f'  npm trust github "$p" {flags}',
-            "  sleep 2",
-            "done",
-        ]
-    )
+def trust_command(names: list[str], repository: str = f"{OWNER}/{REPOSITORY}") -> str:
+    return card_trust_command(names, repository)
 
 
-def crates_publisher() -> list[str]:
-    """The values to type into a crate's Trusted Publishing settings on crates.io."""
-    return [
-        "| Field | Value |",
-        "| --- | --- |",
-        f"| Repository owner | {OWNER} |",
-        f"| Repository name | {REPOSITORY} |",
-        f"| Workflow filename | {CRATES_WORKFLOW} |",
-        f"| Environment name | {CRATES_ENVIRONMENT} |",
-    ]
+def card_data(findings: list[Finding], after: list[Change] | None = None) -> dict:
+    """What publish_setup_card.py needs to write the card: names, versions and states only."""
+    return {
+        "schema": SCHEMA,
+        "setup": [
+            {"language": item.package.language, "name": item.package.name, "version": item.package.version,
+             "state": item.state}
+            for item in findings
+        ],
+        "after": [
+            {"package": item.target.split(":")[0], "language": item.language, "version": item.version,
+             "latest": item.latest, "published": item.published}
+            for item in after or []
+        ],
+    }
 
 
-def card(findings: list[Finding], after: list[Change] | None = None) -> str:
-    by_state: dict[str, list[str]] = {}
-    for finding in findings:
-        by_state.setdefault(finding.state, []).append(finding.package.name)
-    bold = lambda names: ", ".join(f"**{name}**" for name in names)  # noqa: E731
-    lines = [MARKER, "### Publishing setup", ""]
-    if not any(state in ACTION for state in by_state):
-        lines += ["Nothing to set up on npm, PyPI or crates.io before these packages are published."]
-    else:
-        lines += [
-            "For maintainers. Do these steps before these packages are published, or the publish run fails "
-            "for them. They need an account with write access to the package.",
-        ]
-    if names := by_state.get(PYPI_NEW):
-        lines += [
-            "",
-            "#### PyPI: add a pending trusted publisher",
-            "",
-            f"{bold(names)} {'is' if len(names) == 1 else 'are'} not on PyPI yet. On pypi.org, open the "
-            f"**{OWNER}** organization, then **Publishing**, and add a GitHub pending publisher for each project:",
-            "",
-            "| Field | Value |",
-            "| --- | --- |",
-            f"| PyPI Project Name | {' / '.join(names)} (one publisher each) |",
-            f"| Owner | {OWNER} |",
-            f"| Repository name | {REPOSITORY} |",
-            f"| Workflow name | {PYPI_WORKFLOW} |",
-            f"| Environment name | {PYPI_ENVIRONMENT} |",
-            "",
-            "A pending publisher does not reserve the name, so publish soon after adding it.",
-        ]
-    if names := by_state.get(NPM_STAGED):
-        lines += [
-            "",
-            "#### npm: approve the staged first release",
-            "",
-            f"{bold(names)} {'has' if len(names) == 1 else 'have'} a staged first release that nobody approved, "
-            "so the package does not exist on npm yet. On npmjs.com, open **Staged Packages** and approve "
-            f"{'it' if len(names) == 1 else 'each one'} (asks for 2FA). Then add the trusted publisher with the "
-            "command in the next step.",
-        ]
-    trust = by_state.get(NPM_NO_TRUST, []) + by_state.get(NPM_STAGED, [])
-    if trust:
-        lines += [
-            "",
-            "#### npm: add a trusted publisher",
-            "",
-            f"{bold(trust)} {'has' if len(trust) == 1 else 'have'} no trusted publisher, because the latest version "
-            "was not published by the publish workflow. Without one, npm answers that workflow with a 404. Run "
-            "(asks for 2FA):",
-            "",
-            "```sh",
-            trust_command(trust),
-            "```",
-            "",
-            "npm drops a trusted publisher that is not used within 2 days, so run the publish workflow soon after. "
-            "If the package's npm settings already show the publisher as Pending validation, it is set; skip it.",
-        ]
-    if names := by_state.get(NPM_NEW):
-        lines += [
-            "",
-            "#### npm: new packages, nothing to do before the merge",
-            "",
-            f"{bold(names)} {'is' if len(names) == 1 else 'are'} not on npm yet. The publish workflow stages the "
-            "first release with the stage-only token. After that run, open **Staged Packages** on npmjs.com and "
-            f"approve {'it' if len(names) == 1 else 'each one'} (asks for 2FA).",
-            "",
-            "Do not add the trusted publisher yet: npm drops one that is not used within 2 days. The card on the "
-            "pull request with the next release gives the command.",
-        ]
-    if names := by_state.get(CRATES_NO_TRUST):
-        lines += [
-            "",
-            "#### crates.io: add a trusted publisher, before or after the merge",
-            "",
-            f"{bold(names)} {'is' if len(names) == 1 else 'are'} on crates.io, but the latest version was not "
-            "published by trusted publishing from this repository, so the crate may have no trusted publisher yet. "
-            f"Until it has one, the publish workflow uses the crates.io API token of the {CRATES_ENVIRONMENT} "
-            "environment instead, which needs the publish-update scope. So that later versions need no stored "
-            "token, open the crate on crates.io, then **Settings**, **Trusted Publishing**, and add a GitHub "
-            "publisher:",
-            "",
-            *crates_publisher(),
-            "",
-            "crates.io does not show a crate's trusted publishers publicly; if the crate's settings already list "
-            "this one, skip it.",
-        ]
-    if names := by_state.get(CRATES_NEW):
-        lines += [
-            "",
-            "#### crates.io: new crates, nothing to do before the merge",
-            "",
-            f"{bold(names)} {'is' if len(names) == 1 else 'are'} not on crates.io yet. After the merge, the publish "
-            f"workflow publishes the first version with the crates.io API token of the {CRATES_ENVIRONMENT} "
-            "environment, because crates.io cannot trust a workflow for a crate that does not exist yet.",
-            "",
-            f"After that first release, open {'the crate' if len(names) == 1 else 'each crate'} on crates.io, then "
-            "**Settings**, **Trusted Publishing**, and add a GitHub publisher, so that later versions need no "
-            "stored token:",
-            "",
-            *crates_publisher(),
-        ]
-    # A PyPI project and a crate can share a name, so each line says its registry.
-    rest = [
-        f"- **{finding.package.name}** {finding.package.version} on {REGISTRIES[finding.package.language]}: "
-        + ("trusted publishing is set" if finding.state == READY else "already published")
-        for finding in findings
-        if finding.state in (READY, PUBLISHED)
-    ]
-    if rest:
-        lines += ["", f"<details><summary>No setup needed ({len(rest)})</summary>", "", *rest, "", "</details>"]
-    lines += ["", "Go and Maven Central need no setup."]
-    if after:
-        lines += changes_table(after)
-    return "\n".join(lines) + "\n"
+def card(findings: list[Finding], after: list[Change] | None = None,
+         repository: str = f"{OWNER}/{REPOSITORY}") -> str:
+    """The card, written the same way the comment workflow writes it: from the data, after the same checks."""
+    return render(parse(json.dumps(card_data(findings, after)).encode()), repository)
 
 
 def needed(findings: list[Finding], after: list[Change]) -> bool:
-    """Whether the pull request gets the card. It also appears when the merge only publishes new versions, or a
-    package has a step for after the merge, so the table and those steps are seen."""
-    return any(finding.state not in (READY, PUBLISHED) for finding in findings) or any(
-        not item.published for item in after
-    )
+    return card_needed(parse(json.dumps(card_data(findings, after)).encode()))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -534,13 +351,15 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--root", type=Path, required=True, help="a checkout of the pull request, read as data")
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True, help="where to write card.json")
     args = parser.parse_args(argv)
     findings = inspect(packages(args.root, args.base, args.head))
     after = look_up_changes(changes(args.root, args.base, args.head))
-    args.output.write_text(card(findings, after), encoding="utf-8")
-    write_outputs(needed=str(needed(findings, after)).lower())
-    print(args.output.read_text(encoding="utf-8"))
+    text = json.dumps(card_data(findings, after), indent=2) + "\n"
+    # The comment workflow checks the data again; this catches a value it would refuse while the run can still fail.
+    parse(text.encode())
+    args.output.write_text(text, encoding="utf-8")
+    print(text)
 
 
 if __name__ == "__main__":
