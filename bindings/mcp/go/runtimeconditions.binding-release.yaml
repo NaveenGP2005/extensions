@@ -1,0 +1,38 @@
+apiVersion: runtimeconditions.io/binding-release/v1alpha1
+dependencyLock:
+    extensions:
+        - id: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          version: 0.1.0
+          sourceSha256: 025881d735c000529850658d587d9b1aea8a03a571702bfa62b0a773df34fd41
+          semanticSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+          sourceBackend: catalog
+          sourceLocator: catalog:rc/mcp/releases/0.1.0/runtimeconditions.extension.yaml
+kind: RuntimeConditionsBindingRelease
+model:
+    apiVersion: runtimeconditions.io/binding-model/v1alpha1
+    semanticSha256: 102a4e8c806f074055a4255b256a4cf8540e71c33d3561d5656824d638fcd204
+package:
+    coordinate: runtimeconditions.io/x/rc/mcp
+    language: go
+    minimumGoVersion: "1.25"
+    name: mcp
+    packageKey: mcp
+    publicationMode: github-tag
+    version: v0.1.0
+packageDependencies: []
+provenance:
+    mode: production
+    orchestrator:
+        name: rc
+        version: 0.1.0
+        sha256: 23764404c2196c92518a6560cf511cf4def70ef2ef48a901b67380737754dea9
+    profiler:
+        name: go-rc-profiler
+        version: v0.4.0
+        sha256: bd5a4ea6c28bfea5f6d91742533866b4e13c223edf73a8a71a4edf1de1b6d98e
+    sourceDirectory: bindings/mcp/go
+    targetReleaseTag: bindings/mcp/go/v0.1.0
+rootExtension:
+    id: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+    version: 0.1.0
+    semanticSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
