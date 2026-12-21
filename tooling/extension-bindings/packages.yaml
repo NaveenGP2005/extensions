@@ -605,6 +605,49 @@ packages:
         languageVersion: 1.100.1
         publicationMode: registry
         registryId: crates-io
+  mcp:
+    rootExtension: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+    coreProfileSchemaVersion: 0.4.0
+    languages:
+      go:
+        coordinate: runtimeconditions.io/x/rc/mcp
+        name: mcp
+        version: 0.1.0
+        sourceDirectory: bindings/mcp/go
+        languageVersion: 1.25.0
+        publicationMode: github-tag
+      python:
+        coordinate: runtimeconditions-mcp
+        name: runtimeconditions_mcp
+        version: 0.1.0
+        sourceDirectory: bindings/mcp/python
+        languageVersion: 3.12.10
+        publicationMode: registry
+        registryId: pypi
+      typescript:
+        coordinate: '@runtimeconditions/mcp'
+        name: '@runtimeconditions/mcp'
+        version: 0.1.0
+        sourceDirectory: bindings/mcp/typescript
+        languageVersion: 20.19.6
+        publicationMode: registry
+        registryId: npm
+      java:
+        coordinate: io.runtimeconditions.bindings:runtimeconditions-mcp
+        name: io.runtimeconditions.bindings.mcp
+        version: 0.1.0
+        sourceDirectory: bindings/mcp/java
+        languageVersion: 21.0.12
+        publicationMode: registry
+        registryId: maven-central
+      rust:
+        coordinate: runtimeconditions-mcp
+        name: runtimeconditions_mcp
+        version: 0.1.0
+        sourceDirectory: bindings/mcp/rust
+        languageVersion: 1.100.1
+        publicationMode: registry
+        registryId: crates-io
   rabbitmq-service:
     rootExtension: https://runtimeconditions.io/extensions/rabbitmq/service/0.2.0/runtimeconditions.extension.yaml
     coreProfileSchemaVersion: 0.4.0
