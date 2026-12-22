@@ -1,0 +1,13 @@
+apiVersion: runtimeconditions.io/file-manifest/v1alpha1
+kind: RuntimeConditionsFileManifest
+files:
+    MANIFEST.in: d51e89c4c7c5e16c06d543c7aac32df945dd4f536e578b6ad089b68a6f489fca
+    README.md: 13ef84ecda188c3c6ed68271e8c8c4f27f447281b86bfa88a03c55c5e7e55aab
+    pyproject.toml: 3b008c46df0bf8444ae5fcb5e15e43a43fd26c0affe47b32004464cc58f31ace
+    src/runtimeconditions_object_storage/__init__.py: 0d8691c6eb9feca8ac257a3203a4b0c11ea3c5eafa43fd1580f4dff4ea1e8716
+    src/runtimeconditions_object_storage/bindings.py: 2bd721686938efc72f5c752e1032a46d88ffcec04d8aa5470834936f4e32aece
+    src/runtimeconditions_object_storage/py.typed: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+    src/runtimeconditions_object_storage/runtimeconditions.binding-model.yaml: 207f29c9f18e5bfb16481f63a18ab2c45bb0850c1c7a688531e46bd7b1ff7b21
+    src/runtimeconditions_object_storage/runtimeconditions.binding-release.yaml: b311fece14498edde64134d4bb2f30e0e58cd8b3aef332d0c7e799b756a407cc
+    src/runtimeconditions_object_storage/runtimeconditions.bindings.yaml: 901ec010a2f6483b64b5dd943f24f4fc69d4fe15d81247a969bcf2b401282ae1
+    src/runtimeconditions_object_storage/runtimeconditions.extension.yaml: 201a0c76dd03cdd83a4b359077f4a41e4cf2555d0f77357bb2971bab75fa4be9

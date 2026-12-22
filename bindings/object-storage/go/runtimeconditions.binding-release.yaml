@@ -1,0 +1,38 @@
+apiVersion: runtimeconditions.io/binding-release/v1alpha1
+dependencyLock:
+    extensions:
+        - id: https://runtimeconditions.io/extensions/rc/object-storage/0.1.0/runtimeconditions.extension.yaml
+          version: 0.1.0
+          sourceSha256: 201a0c76dd03cdd83a4b359077f4a41e4cf2555d0f77357bb2971bab75fa4be9
+          semanticSha256: b6aad2b3a04d2d7dc06c6276c3767347489feafc1670dbc8a6634ece4370ec41
+          sourceBackend: catalog
+          sourceLocator: catalog:rc/object-storage/releases/0.1.0/runtimeconditions.extension.yaml
+kind: RuntimeConditionsBindingRelease
+model:
+    apiVersion: runtimeconditions.io/binding-model/v1alpha1
+    semanticSha256: 9bf1dcb2ecfc29113e96da3822bf32b70c39b48eeae4a611eeb1f47522e5168b
+package:
+    coordinate: runtimeconditions.io/x/rc/objectstorage
+    language: go
+    minimumGoVersion: "1.25"
+    name: objectstorage
+    packageKey: object-storage
+    publicationMode: github-tag
+    version: v0.1.0
+packageDependencies: []
+provenance:
+    mode: production
+    orchestrator:
+        name: rc
+        version: 0.1.0
+        sha256: 23764404c2196c92518a6560cf511cf4def70ef2ef48a901b67380737754dea9
+    profiler:
+        name: go-rc-profiler
+        version: v0.4.0
+        sha256: bd5a4ea6c28bfea5f6d91742533866b4e13c223edf73a8a71a4edf1de1b6d98e
+    sourceDirectory: bindings/object-storage/go
+    targetReleaseTag: bindings/object-storage/go/v0.1.0
+rootExtension:
+    id: https://runtimeconditions.io/extensions/rc/object-storage/0.1.0/runtimeconditions.extension.yaml
+    version: 0.1.0
+    semanticSha256: b6aad2b3a04d2d7dc06c6276c3767347489feafc1670dbc8a6634ece4370ec41

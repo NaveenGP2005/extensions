@@ -1,0 +1,11 @@
+apiVersion: runtimeconditions.io/file-manifest/v1alpha1
+kind: RuntimeConditionsFileManifest
+files:
+    Cargo.toml: ceedc5dbf95d1c8e6d4fbc4c7f179c558f08a361481815e1cfb4e39430f731d1
+    README.md: 73cfdb6d74d91b3eaff7e7015d4d51d8f34a08d8b8d4f300c3c31ad056642d99
+    runtimeconditions/runtimeconditions.binding-model.yaml: 207f29c9f18e5bfb16481f63a18ab2c45bb0850c1c7a688531e46bd7b1ff7b21
+    runtimeconditions/runtimeconditions.bindings.yaml: d3937e26e9f089615e5e7934738e4c499fbd513534c664f7888ba7896710b4fa
+    runtimeconditions/runtimeconditions.extension.yaml: 201a0c76dd03cdd83a4b359077f4a41e4cf2555d0f77357bb2971bab75fa4be9
+    runtimeconditions/runtimeconditions.file-manifest.yaml: 52f0eb523a62dc092a0d1a518f50f3d5ee679917c01921a05a6ef936c2507606
+    src/bindings.rs: f05a4bb8966d118e3d7c8453c34009d62ba0df48496c99552a121c58ab4226a9
+    src/lib.rs: c25995609178e3c10dd0171ec6b85a979c6bc622c593801bf00604cc0514e005
