@@ -8,8 +8,10 @@ name: Publishing setup card
 # tooling/extension-bindings/ci/publish_setup.py.
 #
 # This workflow only reads: it has no secrets and a read-only token, so it is
-# safe on pull requests from forks. It saves the card as an artifact, and
-# publish-setup-card-comment.yml posts it on the pull request.
+# safe on pull requests from forks. It saves what it found as data
+# (card.json), not as text. publish-setup-card-comment.yml checks that data,
+# writes the card from it and posts it on the pull request. A pull request can
+# change this file and publish_setup.py, so nothing it saves is trusted there.
 #
 # The paths are binding-generate.yml's push paths plus this file, and a test
 # checks that.
@@ -75,13 +77,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/card"
-          GITHUB_OUTPUT="$RUNNER_TEMP/card/outputs" python tooling/extension-bindings/ci/publish_setup.py \
-            --root . --base "$(git merge-base "$BASE" "$HEAD")" --head "$HEAD" --output "$RUNNER_TEMP/card/card.md"
+          python tooling/extension-bindings/ci/publish_setup.py \
+            --root . --base "$(git merge-base "$BASE" "$HEAD")" --head "$HEAD" --output "$RUNNER_TEMP/card/card.json"
 
-      - name: Save the card for the comment workflow
+      - name: Save the card data for the comment workflow
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: publish-setup-card
-          path: ${{ runner.temp }}/card/
+          path: ${{ runner.temp }}/card/card.json
           retention-days: 1
           if-no-files-found: error

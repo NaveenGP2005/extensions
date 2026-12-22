@@ -220,7 +220,12 @@ publishing from this repository, since it may have no trusted publisher yet;
 crates.io does not show a crate's trusted publishers publicly. It reads public
 registry data only, and later pushes update the same comment. A second
 workflow, `publish-setup-card-comment.yml`, posts it, so pull requests from
-forks get the comment too.
+forks get the comment too. The pull request side saves only data (package
+names, versions and states). The comment workflow checks that data with
+`ci/publish_setup_card.py` from main and writes the card itself, with the
+repository, workflow files and environments from main. So a pull request can
+change which packages the card lists, but not the repository, workflow or
+environment it names.
 
 The card ends with an **After the merge** table: for each package and registry
 the merge regenerates, the newest version on the registry now, the version in

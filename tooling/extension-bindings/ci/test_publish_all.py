@@ -316,7 +316,7 @@ class SetupCardTests(unittest.TestCase):
         assert card is not None
         self.assertTrue(card.startswith("### Publishing setup"))
         self.assertIn("npm trust github @example/env", card)
-        self.assertIn("| PyPI Project Name | example-env (one publisher each) |", card)
+        self.assertIn("| PyPI Project Name | `example-env` (one publisher each) |", card)
         self.assertNotIn("@example/common", card)
 
     def test_a_real_run_stops_on_the_card_until_setup_is_done(self) -> None:
@@ -336,7 +336,7 @@ class SetupCardTests(unittest.TestCase):
         card = script.setup_card([python, crate], lambda url: None)
         assert card is not None
         self.assertIn("#### crates.io: new crates, nothing to do before the merge", card)
-        self.assertIn("**example-common** is not on crates.io yet", card)
+        self.assertIn("**`example-common`** is not on crates.io yet", card)
 
     def test_an_existing_crate_without_trusted_publishing_gets_the_step_in_a_card_that_is_shown(self) -> None:
         bodies = {
@@ -352,7 +352,7 @@ class SetupCardTests(unittest.TestCase):
             card = script.setup_card(findings, lambda url: bodies.get(url))
         assert card is not None
         self.assertIn("#### crates.io: add a trusted publisher", card)
-        self.assertIn("**example-common** is on crates.io", card)
+        self.assertIn("**`example-common`** is on crates.io", card)
 
 
 WORKFLOWS = Path(__file__).parents[3] / ".github/workflows"
