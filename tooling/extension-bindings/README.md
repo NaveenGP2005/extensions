@@ -150,7 +150,8 @@ python3 tooling/extension-bindings/ci/publish.py configure --targets env-configu
 ## Publishing to every registry at once
 
 **Publish bindings to every registry** (`binding-publish-all.yml`) releases the
-selected packages to Go, PyPI, npm and Maven Central from one dispatch on `main`.
+selected packages to Go, PyPI, npm, Maven Central and crates.io from one dispatch on
+`main`.
 It takes package keys (or `all`), a checkbox per language, `dry_run`, and
 `maven_auto_publish`.
 
@@ -161,7 +162,8 @@ before the merge. If another generation run is queued or running, it publishes
 nothing and leaves the job to the run that finishes last, so many merges at once
 lead to one publication. Preflight only sends each registry the versions it does
 not have, so a run with nothing new ends after the lookups. Nobody has to press
-anything: the `pypi` and `maven-central` environments have no required reviewers.
+anything: the `pypi`, `maven-central` and `crates-io` environments have no required
+reviewers.
 Only a new npm package still waits for approval on npmjs.com. To add a manual
 gate later, set required reviewers on those environments in the repository
 settings; the run then waits for one of them.
@@ -173,16 +175,23 @@ new run.
 
 1. A preflight job looks each selected package up on its registry and writes a
    table to the run summary: already published (skipped), new version, or first
-   release. A first release needs a one-time setup that the workflow cannot do:
+   release. A first release can need a one-time setup that the workflow cannot do:
    - **PyPI:** add a pending trusted publisher on PyPI (Account, Publishing) for
      the project name, workflow `binding-publish-pypi.yml` and environment
      `pypi`. The first upload then creates the project; no placeholder upload is
      needed. A pending publisher does not reserve the name, so publish soon after.
    - **npm:** a trusted publisher can only be added to a package that exists, so
-     the first version is published once with an npm token. Afterwards add
-     `binding-publish-npm.yml` as the package's trusted publisher. A real run
-     stops in preflight, before publishing anything, when an npm package would
-     need its first release.
+     the first version is staged once with an npm token and approved on
+     npmjs.com. Afterwards add `binding-publish-npm.yml` as the package's trusted
+     publisher.
+   - **crates.io:** nothing before the run. crates.io cannot trust a workflow for a
+     crate that does not exist, so the first version is published with the
+     `CRATES_IO_TOKEN` secret of the `crates-io` environment. After that release, add
+     the trusted publisher that the plan and the run summary name (see
+     [Publishing Rust crates](#publishing-rust-crates)). crates.io takes only a few
+     new crates from one account in a short time
+     ([rate limits](https://crates.io/docs/rate-limits)), so a run with many new
+     crates can stop after some of them; a later run goes on with the rest.
    - **Maven Central and Go** need no setup for a new package.
    When an npm or PyPI package needs setup first, the summary starts with the
    same publishing setup card that pull requests get, with the values and
@@ -192,17 +201,23 @@ new run.
    Pending validation, so the workflow cannot see that the steps are done.
 2. One job per language with something new starts that registry's own workflow
    (`binding-promote.yml`, `binding-publish-pypi.yml`, `binding-publish-npm.yml`,
-   `binding-publish-maven.yml`) and waits for it. Because each registry is still
-   published by its own workflow, trusted publishing keeps matching those files,
-   and the `pypi` and `maven-central` environments still apply (they ask for
-   approval only if required reviewers are set on them). The per-registry
-   workflows also stay usable on their own.
+   `binding-publish-maven.yml`, `binding-publish-crates.yml`) and waits for it.
+   Because each registry is still published by its own workflow, trusted
+   publishing keeps matching those files, and the `pypi`, `maven-central` and
+   `crates-io` environments still apply (they ask for approval only if required
+   reviewers are set on them). The per-registry workflows also stay usable on
+   their own.
 
 Before the merge, **Publishing setup card** (`publish-setup-card.yml`)
-comments on every pull request that can change bindings with the npm and PyPI
-setup its packages need: a pending PyPI publisher for a new project, with the
-values to type in; the approval of a staged npm release; or the `npm trust`
-command for packages that have no trusted publisher yet. It reads public
+comments on every pull request that can change bindings with the npm, PyPI and
+crates.io setup its packages need: a pending PyPI publisher for a new project, with
+the values to type in; the approval of a staged npm release; or the `npm trust`
+command for packages that have no trusted publisher yet. A new crate needs nothing
+before the merge: the card says it is published with the `crates-io` environment
+token and gives the trusted publisher to add after its first release. It also
+lists a crate on crates.io whose latest version was not published by trusted
+publishing from this repository, since it may have no trusted publisher yet;
+crates.io does not show a crate's trusted publishers publicly. It reads public
 registry data only, and later pushes update the same comment. A second
 workflow, `publish-setup-card-comment.yml`, posts it, so pull requests from
 forks get the comment too.
@@ -214,9 +229,6 @@ it is a first release, or the version is older than the registry's newest and
 needs a bump. Packages whose version is already published are folded into a
 list below it. The comment also appears when the merge only publishes new
 versions, so the table is seen.
-
-Rust crates are not part of this workflow; see
-[Publishing Rust crates](#publishing-rust-crates).
 
 Maven Central uploads are published by hand in the Portal unless
 `maven_auto_publish` (or `auto_publish` on `binding-publish-maven.yml`) is set.
@@ -301,8 +313,8 @@ support Rust 1.85 and later.
 
 Rust bindings are generated and committed by CI like the other languages, for every package
 with a `rust` entry in `packages.yaml`. Every package has one. A crate whose entry uses
-`publicationMode: registry` and `registryId: crates-io` is published to crates.io by hand
-(see [Publishing Rust crates](#publishing-rust-crates)); the others are not published.
+`publicationMode: registry` and `registryId: crates-io` is published to crates.io (see
+[Publishing Rust crates](#publishing-rust-crates)); the others are not published.
 `ci/generate-rust.py` normalizes the model with `rc bindings normalize`, runs and
 verifies the emitter, adds the model and the root extension definition beside the binding
 manifest in `runtimeconditions/`, and writes two file manifests: one in
@@ -377,10 +389,11 @@ let declaration = service(&[
 ## Publishing Rust crates
 
 **Publish Rust bindings** (`binding-publish-crates.yml`) publishes the committed crates
-to crates.io. It runs only by hand, on `main`, and is not part of
-`binding-publish-all.yml` or the publishing setup card yet. It takes `targets` and
-`dry_run`, which is on by default. `targets` lists `package-key:rust` targets; empty or
-`all` takes every Rust entry with `registryId: crates-io` and leaves out the others.
+to crates.io. It runs on `main`, started by `binding-publish-all.yml` (by hand or after
+**Generate and commit** succeeds) with only the crates crates.io does not have yet, or by
+hand on its own. It takes `targets` and `dry_run`, which is on by default. `targets`
+lists `package-key:rust` targets; empty or `all` takes every Rust entry with
+`registryId: crates-io` and leaves out the others.
 
 1. A check job reads each selected `Cargo.toml` and checks its name and version against
    `packages.yaml`. A target named on its own whose entry is not published to crates.io,

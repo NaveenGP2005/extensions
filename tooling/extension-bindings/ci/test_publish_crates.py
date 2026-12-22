@@ -336,6 +336,17 @@ class CratesPublicationTests(RepoTestCase):
         # Both tokens were tried for the first crate, and nothing after it was published.
         self.assertEqual(run.call_count, 2)
 
+    def test_a_refused_new_crate_points_at_the_new_crate_limit(self) -> None:
+        states = self.states({"example-addon": script.NEW, "example-owner": script.NEW})
+        failed = subprocess.CalledProcessError(101, ["cargo", "publish"])
+        # The first crate is published; crates.io refuses the next one, as it does past its limit for new crates.
+        with patch.dict(os.environ, {script.API_TOKEN: "api"}), patch.object(
+            script, "crates_io_state", side_effect=states
+        ), patch.object(script.subprocess, "run", side_effect=[None, failed]), self.assertRaisesRegex(
+            ValueError, "refused example-owner@0.1.0.*run this workflow again.*crates.io/docs/rate-limits"
+        ):
+            script.publish(self.root, self.targets, execute=True)
+
     def test_other_languages_are_not_published(self) -> None:
         targets = select_targets(self.catalog, "owner:go")
         with patch.object(script, "crates_io_state") as state, patch.object(script.subprocess, "run") as run:

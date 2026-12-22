@@ -17,6 +17,15 @@ npm    A package that is not on npm gets its first release staged by the publish
 PyPI   A project that is not on PyPI needs a pending trusted publisher, and the
        card lists the values to type in. The first upload turns it into the
        project's trusted publisher, so a project that exists needs nothing.
+crates.io
+       Nothing has to be done before the merge. crates.io cannot trust a
+       workflow for a crate that does not exist, so the first version of a new
+       crate is published with the CRATES_IO_TOKEN secret of the crates-io
+       environment, and the card gives the trusted publisher to add after that
+       release. crates.io shows on every version whether trusted publishing
+       published it, but not a crate's trusted publishers. So a crate whose
+       latest version was published another way may have no trusted publisher
+       yet; its update then falls back to the token, and the card says to add one.
 
 The card ends with a table of every package the merge regenerates, in every
 language: the newest version its registry has now, the version in
@@ -32,6 +41,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -48,13 +58,19 @@ MARKER = "<!-- publish-setup-card -->"
 OWNER, REPOSITORY = "runtimeconditions", "extensions"
 NPM_WORKFLOW = "binding-publish-npm.yml"
 PYPI_WORKFLOW, PYPI_ENVIRONMENT = "binding-publish-pypi.yml", "pypi"
+CRATES_WORKFLOW, CRATES_ENVIRONMENT = "binding-publish-crates.yml", "crates-io"
+CRATES_REGISTRY_ID = "crates-io"
 STAGE_PLACEHOLDER = "0.0.0-stage"
+# crates.io asks automated clients to say who they are and how to reach them.
+USER_AGENT = f"{OWNER}-{REPOSITORY}-ci (https://github.com/{OWNER}/{REPOSITORY})"
 
 # What a package needs, from most to least urgent.
 PYPI_NEW = "pypi-new"  # add a pending publisher before publishing
 NPM_STAGED = "npm-staged"  # approve the staged first release before publishing
 NPM_NO_TRUST = "npm-no-trust"  # add a trusted publisher before publishing
 NPM_NEW = "npm-new"  # nothing before the merge; approve and add trust after it
+CRATES_NO_TRUST = "crates-no-trust"  # published with the token until a trusted publisher is added
+CRATES_NEW = "crates-new"  # nothing before the merge; add trust after the first release
 READY = "ready"
 PUBLISHED = "published"  # this version is out already, nothing to publish
 ACTION = {PYPI_NEW, NPM_STAGED, NPM_NO_TRUST}
@@ -93,8 +109,9 @@ class Throttled(OSError):
 
 def fetch(url: str) -> bytes | None:
     """The body of a public URL, or None when it does not exist."""
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(url, timeout=30) as response:
+        with urllib.request.urlopen(request, timeout=30) as response:
             return response.read()
     except urllib.error.HTTPError as error:
         if error.code == 404:
@@ -139,20 +156,30 @@ def gather(items: list[T], work: Callable[[T], R]) -> list[R]:
     return [results[index] for index in range(len(items))]
 
 
+SETUP_LANGUAGES = ("python", "typescript", "rust")
+
+
+def on_registry(language: str, config: dict) -> bool:
+    """Whether packages.yaml publishes this entry. A Rust entry is published only when it names crates.io."""
+    return language != "rust" or (
+        config.get("publicationMode") == "registry" and config.get("registryId") == CRATES_REGISTRY_ID
+    )
+
+
 def packages(root: Path, base: str, head: str) -> list[Package]:
-    """The npm and PyPI packages the pull request would regenerate."""
+    """The npm, PyPI and crates.io packages the pull request would regenerate."""
     chosen, _ = automatic_targets(root, base, head)
     catalog = yaml.safe_load((root / CATALOG_FILE).read_text(encoding="utf-8"))["packages"]
     found = []
     for target in chosen:
         key, language = target.split(":")
-        if language in ("python", "typescript"):
-            config = catalog[key]["languages"][language]
+        config = catalog[key]["languages"][language]
+        if language in SETUP_LANGUAGES and on_registry(language, config):
             found.append(Package(target, language, str(config["coordinate"]), str(config["version"])))
     return found
 
 
-REGISTRIES = {"go": "Go", "python": "PyPI", "typescript": "npm", "java": "Maven Central"}
+REGISTRIES = {"go": "Go", "python": "PyPI", "typescript": "npm", "java": "Maven Central", "rust": "crates.io"}
 LANGUAGE_ORDER = list(REGISTRIES)
 
 
@@ -175,9 +202,9 @@ def changes(root: Path, base: str, head: str) -> list[Package]:
     found = []
     for target in chosen:
         key, language = target.split(":")
-        if language not in REGISTRIES:
-            continue  # Rust crates are published only by hand, with binding-publish-crates.yml, so the card leaves them out.
         config = catalog[key]["languages"][language]
+        if language not in REGISTRIES or not on_registry(language, config):
+            continue  # Nothing publishes it, so the merge changes no registry.
         found.append(Package(target, language, str(config["coordinate"]), str(config["version"])))
     return sorted(found, key=lambda item: (item.target.split(":")[0], LANGUAGE_ORDER.index(item.language)))
 
@@ -188,6 +215,28 @@ def version_order(version: str) -> tuple:
 
 def newest(versions: set[str]) -> str | None:
     return max(versions, key=version_order) if versions else None
+
+
+def crates_index_url(name: str) -> str:
+    """The crate's file in the crates.io sparse index, which lists every version, yanked ones too."""
+    name = name.lower()
+    if len(name) <= 2:
+        folder = str(len(name))
+    elif len(name) == 3:
+        folder = f"3/{name[0]}"
+    else:
+        folder = f"{name[:2]}/{name[2:4]}"
+    return f"https://index.crates.io/{folder}/{name}"
+
+
+def crates_versions(name: str, get: Fetch) -> set[str] | None:
+    """Every version crates.io has of a crate, or None when it has no such crate. A yanked version counts,
+    because crates.io never takes a version twice. The index is static files, so it is read without
+    the crates.io API's limit of one request a second."""
+    body = get(crates_index_url(name))
+    if body is None:
+        return None
+    return {json.loads(line)["vers"] for line in body.decode().splitlines() if line.strip()}
 
 
 def registry_versions(package: Package, get: Fetch) -> set[str]:
@@ -201,6 +250,8 @@ def registry_versions(package: Package, get: Fetch) -> set[str]:
     if package.language == "typescript":
         body = get("https://registry.npmjs.org/" + package.name.replace("/", "%2F"))
         return set(json.loads(body).get("versions", {})) - {STAGE_PLACEHOLDER} if body else set()
+    if package.language == "rust":
+        return crates_versions(package.name, get) or set()
     group, artifact = package.name.split(":")
     body = get(f"https://repo1.maven.org/maven2/{group.replace('.', '/')}/{artifact}/maven-metadata.xml")
     return set(re.findall(r"<version>([^<]+)</version>", body.decode())) if body else set()
@@ -227,8 +278,11 @@ def what_happens(change: Change) -> str:
     if older(change):
         return f"⚠️ older than {change.latest} on the registry; bump the version in packages.yaml"
     if change.latest is None:
-        staged = ", staged for approval on npmjs.com" if change.language == "typescript" else ""
-        return f"first release{staged}"
+        how = {
+            "typescript": ", staged for approval on npmjs.com",
+            "rust": f", published with the {CRATES_ENVIRONMENT} environment token",
+        }
+        return f"first release{how.get(change.language, '')}"
     return f"publishes {change.version}"
 
 
@@ -282,9 +336,44 @@ def pypi_state(package: Package, get: Fetch) -> str:
     return PUBLISHED if package.version in json.loads(body).get("releases", {}) else READY
 
 
+# The crates.io API allows automated clients one request a second; the index needs no such pause.
+CRATES_API_INTERVAL = 1.0
+_crates_api = threading.Lock()
+_crates_api_last = float("-inf")
+
+
+def crates_api(url: str, get: Fetch) -> bytes | None:
+    """A crates.io API request, at most one a second across every thread."""
+    global _crates_api_last
+    with _crates_api:
+        wait = _crates_api_last + CRATES_API_INTERVAL - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            return get(url)
+        finally:
+            _crates_api_last = time.monotonic()
+
+
+def crates_state(package: Package, get: Fetch) -> str:
+    versions = crates_versions(package.name, get)
+    if versions is None:
+        return CRATES_NEW
+    if package.version in versions:
+        return PUBLISHED
+    # crates.io records the workflow run on every version that trusted publishing published.
+    body = crates_api(f"https://crates.io/api/v1/crates/{package.name}/{newest(versions)}", get)
+    data = (json.loads(body).get("version") or {}).get("trustpub_data") if body else None
+    trusted = (data or {}).get("provider") == "github" and data.get("repository") == f"{OWNER}/{REPOSITORY}"
+    return READY if trusted else CRATES_NO_TRUST
+
+
+STATES = {"typescript": npm_state, "python": pypi_state, "rust": crates_state}
+
+
 def inspect(found: list[Package], get: Fetch = fetch) -> list[Finding]:
     def state(package: Package) -> Finding:
-        return Finding(package, npm_state(package, get) if package.language == "typescript" else pypi_state(package, get))
+        return Finding(package, STATES[package.language](package, get))
 
     return gather(found, state)
 
@@ -303,6 +392,18 @@ def trust_command(names: list[str]) -> str:
     )
 
 
+def crates_publisher() -> list[str]:
+    """The values to type into a crate's Trusted Publishing settings on crates.io."""
+    return [
+        "| Field | Value |",
+        "| --- | --- |",
+        f"| Repository owner | {OWNER} |",
+        f"| Repository name | {REPOSITORY} |",
+        f"| Workflow filename | {CRATES_WORKFLOW} |",
+        f"| Environment name | {CRATES_ENVIRONMENT} |",
+    ]
+
+
 def card(findings: list[Finding], after: list[Change] | None = None) -> str:
     by_state: dict[str, list[str]] = {}
     for finding in findings:
@@ -310,7 +411,7 @@ def card(findings: list[Finding], after: list[Change] | None = None) -> str:
     bold = lambda names: ", ".join(f"**{name}**" for name in names)  # noqa: E731
     lines = [MARKER, "### Publishing setup", ""]
     if not any(state in ACTION for state in by_state):
-        lines += ["Nothing to set up on npm or PyPI before these packages are published."]
+        lines += ["Nothing to set up on npm, PyPI or crates.io before these packages are published."]
     else:
         lines += [
             "For maintainers. Do these steps before these packages are published, or the publish run fails "
@@ -373,8 +474,41 @@ def card(findings: list[Finding], after: list[Change] | None = None) -> str:
             "Do not add the trusted publisher yet: npm drops one that is not used within 2 days. The card on the "
             "pull request with the next release gives the command.",
         ]
+    if names := by_state.get(CRATES_NO_TRUST):
+        lines += [
+            "",
+            "#### crates.io: add a trusted publisher, before or after the merge",
+            "",
+            f"{bold(names)} {'is' if len(names) == 1 else 'are'} on crates.io, but the latest version was not "
+            "published by trusted publishing from this repository, so the crate may have no trusted publisher yet. "
+            f"Until it has one, the publish workflow uses the crates.io API token of the {CRATES_ENVIRONMENT} "
+            "environment instead, which needs the publish-update scope. So that later versions need no stored "
+            "token, open the crate on crates.io, then **Settings**, **Trusted Publishing**, and add a GitHub "
+            "publisher:",
+            "",
+            *crates_publisher(),
+            "",
+            "crates.io does not show a crate's trusted publishers publicly; if the crate's settings already list "
+            "this one, skip it.",
+        ]
+    if names := by_state.get(CRATES_NEW):
+        lines += [
+            "",
+            "#### crates.io: new crates, nothing to do before the merge",
+            "",
+            f"{bold(names)} {'is' if len(names) == 1 else 'are'} not on crates.io yet. After the merge, the publish "
+            f"workflow publishes the first version with the crates.io API token of the {CRATES_ENVIRONMENT} "
+            "environment, because crates.io cannot trust a workflow for a crate that does not exist yet.",
+            "",
+            f"After that first release, open {'the crate' if len(names) == 1 else 'each crate'} on crates.io, then "
+            "**Settings**, **Trusted Publishing**, and add a GitHub publisher, so that later versions need no "
+            "stored token:",
+            "",
+            *crates_publisher(),
+        ]
+    # A PyPI project and a crate can share a name, so each line says its registry.
     rest = [
-        f"- **{finding.package.name}** {finding.package.version}: "
+        f"- **{finding.package.name}** {finding.package.version} on {REGISTRIES[finding.package.language]}: "
         + ("trusted publishing is set" if finding.state == READY else "already published")
         for finding in findings
         if finding.state in (READY, PUBLISHED)
@@ -387,6 +521,14 @@ def card(findings: list[Finding], after: list[Change] | None = None) -> str:
     return "\n".join(lines) + "\n"
 
 
+def needed(findings: list[Finding], after: list[Change]) -> bool:
+    """Whether the pull request gets the card. It also appears when the merge only publishes new versions, or a
+    package has a step for after the merge, so the table and those steps are seen."""
+    return any(finding.state not in (READY, PUBLISHED) for finding in findings) or any(
+        not item.published for item in after
+    )
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, required=True, help="a checkout of the pull request, read as data")
@@ -397,11 +539,7 @@ def main(argv: list[str] | None = None) -> None:
     findings = inspect(packages(args.root, args.base, args.head))
     after = look_up_changes(changes(args.root, args.base, args.head))
     args.output.write_text(card(findings, after), encoding="utf-8")
-    # The comment also appears when the merge only publishes new versions, so the table is seen.
-    needed = any(finding.state in ACTION or finding.state == NPM_NEW for finding in findings) or any(
-        not item.published for item in after
-    )
-    write_outputs(needed=str(needed).lower())
+    write_outputs(needed=str(needed(findings, after)).lower())
     print(args.output.read_text(encoding="utf-8"))
 
 

@@ -46,7 +46,8 @@ RC_RUST_MSRV_TOOLCHAIN=1.85.0 cargo test --locked
 
 `binding-generate.yml` generates and commits Rust bindings like the other
 languages for every package with a `rust` entry in `packages.yaml`. Every package
-has one. Crates whose entry uses `registryId: crates-io` are published by hand with
+has one. Crates whose entry uses `registryId: crates-io` are published to crates.io
+by `binding-publish-all.yml` with the other registries, or on their own with
 `binding-publish-crates.yml`; see `tooling/extension-bindings/README.md`.
 
 ## Pull requests

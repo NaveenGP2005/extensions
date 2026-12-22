@@ -4,24 +4,26 @@ binding-publish-all.yml runs two commands from this script:
 
 preflight  Looks up every selected package on its registry and reports, per
            language, which versions are already published, which are new, and
-           which are a package's first release. A first release needs a one-time
-           registry setup that this workflow cannot do: npm only lets a trusted
-           publisher be added to a package that already exists, and PyPI needs a
-           pending trusted publisher for a project that does not exist yet. A
-           real run stops before publishing anything when npm would need a first
-           release, and warns about a PyPI first release. When an npm or PyPI
-           package needs setup first, such as an npm trust command, the
-           publishing setup card from publish_setup.py goes above the plan, and
-           a real run stops there until it is run again with --setup-done.
-           Registries do not show a pending PyPI publisher or an npm trusted
-           publisher that is still Pending validation, so only the maintainer
-           can say the steps are done.
+           which are a package's first release. A first release can need a
+           one-time registry setup that this workflow cannot do: npm only lets a
+           trusted publisher be added to a package that already exists, and PyPI
+           needs a pending trusted publisher for a project that does not exist
+           yet. A new crate needs nothing first: its first version is published
+           with the CRATES_IO_TOKEN secret, and the plan says which trusted
+           publisher to add after it. A real run warns about a PyPI first
+           release. When an npm or PyPI package needs setup first, such as an
+           npm trust command, the publishing setup card from publish_setup.py
+           goes above the plan, and a real run stops there until it is run again
+           with --setup-done. Registries do not show a pending PyPI publisher or
+           an npm trusted publisher that is still Pending validation, so only
+           the maintainer can say the steps are done.
 
 dispatch   Starts one of the per-registry publish workflows (binding-promote.yml,
-           binding-publish-pypi.yml, binding-publish-npm.yml or
-           binding-publish-maven.yml) with workflow_dispatch and waits for it to
-           finish. Each registry is still published by its own workflow, so npm
-           and PyPI trusted publishing keep matching those workflow files.
+           binding-publish-pypi.yml, binding-publish-npm.yml,
+           binding-publish-maven.yml or binding-publish-crates.yml) with
+           workflow_dispatch and waits for it to finish. Each registry is still
+           published by its own workflow, so npm, PyPI and crates.io trusted
+           publishing keep matching those workflow files.
 """
 
 from __future__ import annotations
@@ -53,10 +55,10 @@ WORKFLOWS = {
     "python": "binding-publish-pypi.yml",
     "typescript": "binding-publish-npm.yml",
     "java": "binding-publish-maven.yml",
+    "rust": publish_setup.CRATES_WORKFLOW,
 }
-REGISTRIES = {"go": "GitHub tags", "python": "PyPI", "typescript": "npm", "java": "Maven Central"}
-# Only the generated languages this workflow publishes. Rust crates are published only by hand, with
-# binding-publish-crates.yml.
+REGISTRIES = {"go": "GitHub tags", "python": "PyPI", "typescript": "npm", "java": "Maven Central", "rust": "crates.io"}
+# Only the generated languages this workflow publishes.
 LANGUAGES = {language: label for language, label in GENERATED_LANGUAGES.items() if language in WORKFLOWS}
 PUBLISHED, NEW_VERSION, FIRST_RELEASE = "published", "new version", "first release"
 
@@ -104,7 +106,8 @@ def packages(catalog: dict, keys: list[str], languages: list[str]) -> list[Packa
     for key in keys:
         for language in languages:
             config = catalog["packages"][key]["languages"].get(language)
-            if config is not None:
+            # binding-publish-crates.yml refuses a Rust target that packages.yaml does not publish to crates.io.
+            if config is not None and publish_setup.on_registry(language, config):
                 result.append(Package(key, language, str(config["coordinate"]), str(config["version"])))
     return result
 
@@ -141,6 +144,10 @@ def maven_versions(package: Package) -> set[str] | None:
     if body is None:
         return None
     return {(item.text or "").strip() for item in ET.fromstring(body).findall("./versioning/versions/version")}
+
+
+def crates_versions(package: Package) -> set[str] | None:
+    return publish_setup.crates_versions(package.coordinate, _get)
 
 
 def go_tags(root: Path) -> list[str]:
@@ -197,6 +204,16 @@ def inspect(package: Package, versions: set[str] | None, execute: bool) -> Findi
         )
     if package.language == "java":
         return Finding(package, FIRST_RELEASE, "first version on Maven Central; the verified namespace covers it")
+    if package.language == "rust":
+        # Not blocking: crates.io takes a new crate's first version from the API token, never from a workflow.
+        return Finding(
+            package, FIRST_RELEASE,
+            f"not on crates.io yet, so this first version is published with the crates.io API token "
+            f"of the {publish_setup.CRATES_ENVIRONMENT} environment. After it, add a trusted publisher on "
+            f"crates.io (crate Settings, Trusted Publishing): repository {publish_setup.OWNER}/"
+            f"{publish_setup.REPOSITORY}, workflow {publish_setup.CRATES_WORKFLOW}, environment "
+            f"{publish_setup.CRATES_ENVIRONMENT}",
+        )
     return Finding(package, FIRST_RELEASE, "first Go tag; the docs site already serves its module path")
 
 
@@ -212,7 +229,7 @@ def preflight(
     if lookup is None:
         tags = go_tags(root) if "go" in languages else []
         lookups = {"go": lambda item: go_versions(item, tags), "python": pypi_versions,
-                   "typescript": npm_versions, "java": maven_versions}
+                   "typescript": npm_versions, "java": maven_versions, "rust": crates_versions}
         lookup = lambda item: lookups[item.language](item)  # noqa: E731
     findings = [inspect(item, versions, execute) for item, versions in zip(chosen, look_up(chosen, lookup))]
     pending = [language for language in languages
@@ -221,12 +238,13 @@ def preflight(
 
 
 def setup_card(findings: list[Finding], get: publish_setup.Fetch = publish_setup.fetch) -> str | None:
-    """The publishing setup card for the npm and PyPI versions this run would publish, when any need setup."""
+    """The publishing setup card for the npm, PyPI and crates.io versions this run would publish, when any of
+    them need setup first. crates.io never does, but its notes join a card that is shown."""
     chosen = [
         publish_setup.Package(f"{item.package.key}:{item.package.language}", item.package.language,
                               item.package.coordinate, item.package.version)
         for item in findings
-        if item.package.language in ("python", "typescript") and item.status != PUBLISHED
+        if item.package.language in publish_setup.SETUP_LANGUAGES and item.status != PUBLISHED
     ]
     setup = publish_setup.inspect(chosen, get)
     if not any(item.state in publish_setup.ACTION for item in setup):
@@ -250,6 +268,14 @@ def checked_targets(targets: str, language: str) -> str:
     if not re.fullmatch(rf"[a-z0-9-]+:{language}(,[a-z0-9-]+:{language})*", targets):
         raise ValueError(f"no {language} targets from preflight: {targets!r}")
     return targets
+
+
+def child_inputs(language: str, targets: str, execute: bool, maven_auto_publish: bool) -> dict[str, str]:
+    """The workflow_dispatch inputs of one language's publish workflow."""
+    inputs = {"targets": checked_targets(targets, language), "dry_run": "false" if execute else "true"}
+    if language == "java":
+        inputs["auto_publish"] = "true" if maven_auto_publish else "false"
+    return inputs
 
 
 def report(findings: list[Finding], execute: bool) -> str:
@@ -356,7 +382,7 @@ def main() -> None:
     check = commands.add_parser("preflight", help="report what each registry would receive")
     check.add_argument("--root", type=Path, default=Path.cwd())
     check.add_argument("--packages", default="all", help="comma-separated package keys, or all")
-    check.add_argument("--languages", default="all", help="comma-separated go, python, typescript, java, or all")
+    check.add_argument("--languages", default="all", help="comma-separated " + ", ".join(LANGUAGES) + ", or all")
     check.add_argument("--execute", action="store_true", help="a real run, which stops on blocking findings")
     check.add_argument("--setup-done", action="store_true", help="the steps in the publishing setup card are done")
     start = commands.add_parser("dispatch", help="run one language's publish workflow and wait for it")
@@ -391,9 +417,7 @@ def main() -> None:
             if blocked:
                 sys.exit(1)
             return
-        inputs = {"targets": checked_targets(args.targets, args.language), "dry_run": "false" if args.execute else "true"}
-        if args.language == "java":
-            inputs["auto_publish"] = "true" if args.maven_auto_publish else "false"
+        inputs = child_inputs(args.language, args.targets, args.execute, args.maven_auto_publish)
         token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN", "")
         github = GitHub(os.environ["GITHUB_REPOSITORY"], token)
         run = dispatch(github, WORKFLOWS[args.language], args.ref, inputs, args.timeout)

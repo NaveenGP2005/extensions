@@ -8,8 +8,11 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
+import yaml
+
 import publish_setup as script
 from publish_setup import Package
+from testsupport import load_script
 
 
 def npm(name: str, version: str = "0.2.0") -> Package:
@@ -18,6 +21,15 @@ def npm(name: str, version: str = "0.2.0") -> Package:
 
 def pypi(name: str, version: str = "0.2.0") -> Package:
     return Package(f"{name}:python", "python", f"example-{name}", version)
+
+
+def crate(name: str, version: str = "0.2.0") -> Package:
+    return Package(f"{name}:rust", "rust", f"example-{name}", version)
+
+
+def index(*versions: str) -> bytes:
+    lines = [json.dumps({"name": "x", "vers": version, "yanked": False}) for version in versions]
+    return "".join(line + "\n" for line in lines).encode()
 
 
 def npm_document(versions: dict[str, dict], latest: str) -> bytes:
@@ -75,6 +87,57 @@ class PypiStateTests(unittest.TestCase):
         self.assertEqual(self.state(["0.1.0", "0.2.0"]), script.PUBLISHED)
 
 
+class CratesStateTests(unittest.TestCase):
+    INDEX = "https://index.crates.io/ex/am/example-queue"
+    API = "https://crates.io/api/v1/crates/example-queue/0.1.1"
+
+    def setUp(self) -> None:
+        # The one-a-second pause of the crates.io API is tested on its own.
+        pause = unittest.mock.patch.object(script, "CRATES_API_INTERVAL", 0)
+        pause.start()
+        self.addCleanup(pause.stop)
+
+    def state(self, bodies: dict[str, bytes]) -> str:
+        return script.crates_state(crate("queue"), Registries(bodies))
+
+    def version(self, trustpub: dict | None) -> bytes:
+        return json.dumps({"version": {"num": "0.1.1", "trustpub_data": trustpub}}).encode()
+
+    def test_the_index_path_follows_the_name_length(self) -> None:
+        self.assertEqual(script.crates_index_url("a"), "https://index.crates.io/1/a")
+        self.assertEqual(script.crates_index_url("ab"), "https://index.crates.io/2/ab")
+        self.assertEqual(script.crates_index_url("abc"), "https://index.crates.io/3/a/abc")
+        self.assertEqual(script.crates_index_url("Example-Queue"), "https://index.crates.io/ex/am/example-queue")
+
+    def test_a_missing_crate_is_new_and_a_published_version_needs_nothing(self) -> None:
+        self.assertEqual(self.state({}), script.CRATES_NEW)
+        self.assertEqual(self.state({self.INDEX: index("0.1.0", "0.2.0")}), script.PUBLISHED)
+
+    def test_the_latest_version_tells_whether_this_workflow_published_it(self) -> None:
+        mine = {"provider": "github", "repository": f"{script.OWNER}/{script.REPOSITORY}", "run_id": "1"}
+        other = {"provider": "github", "repository": "someone/else", "run_id": "1"}
+        listed = {self.INDEX: index("0.1.0", "0.1.1")}
+        self.assertEqual(self.state({**listed, self.API: self.version(mine)}), script.READY)
+        self.assertEqual(self.state({**listed, self.API: self.version(None)}), script.CRATES_NO_TRUST)
+        self.assertEqual(self.state({**listed, self.API: self.version(other)}), script.CRATES_NO_TRUST)
+
+    def test_crates_io_api_requests_are_one_a_second(self) -> None:
+        clock = [100.0]
+        waits = []
+
+        def sleep(seconds: float) -> None:
+            waits.append(seconds)
+            clock[0] += seconds
+
+        with unittest.mock.patch.object(script, "CRATES_API_INTERVAL", 1.0), \
+                unittest.mock.patch.object(script, "_crates_api_last", float("-inf")), \
+                unittest.mock.patch.object(script.time, "monotonic", side_effect=lambda: clock[0]), \
+                unittest.mock.patch.object(script.time, "sleep", side_effect=sleep):
+            script.crates_api("https://crates.io/a", Registries({}))
+            script.crates_api("https://crates.io/b", Registries({}))
+        self.assertEqual(waits, [1.0])
+
+
 class FetchTests(unittest.TestCase):
     def test_throttling_and_network_failures_can_be_retried_and_missing_is_none(self) -> None:
         def http(code: int):
@@ -85,8 +148,10 @@ class FetchTests(unittest.TestCase):
                 script.urllib.request, "urlopen", side_effect=failure
             ), self.assertRaises(script.Throttled):
                 script.fetch("https://example.invalid")
-        with unittest.mock.patch.object(script.urllib.request, "urlopen", side_effect=http(404)):
+        with unittest.mock.patch.object(script.urllib.request, "urlopen", side_effect=http(404)) as opened:
             self.assertIsNone(script.fetch("https://example.invalid"))
+        # crates.io refuses automated clients that do not say who they are.
+        self.assertIn("github.com/runtimeconditions/extensions", opened.call_args.args[0].get_header("User-agent"))
         with unittest.mock.patch.object(script.urllib.request, "urlopen", side_effect=http(403)), \
                 self.assertRaises(script.urllib.error.HTTPError) as raised:
             script.fetch("https://example.invalid")
@@ -141,6 +206,7 @@ class ChangesTests(unittest.TestCase):
             "https://registry.npmjs.org/@example%2Fqueue": npm_document({"0.0.0-stage": {}, "0.1.0": {}}, "0.1.0"),
             "https://repo1.maven.org/maven2/io/example/queue/maven-metadata.xml":
                 b"<metadata><versioning><versions><version>0.1.0</version></versions></versioning></metadata>",
+            "https://index.crates.io/ex/am/example-queue": index("0.1.0"),
         }
         get = Registries(bodies)
         self.assertEqual(script.registry_versions(self.package("go", "example.com/x/queue", "0.2.0"), get),
@@ -149,25 +215,44 @@ class ChangesTests(unittest.TestCase):
         self.assertEqual(script.registry_versions(self.package("typescript", "@example/queue", "0.2.0"), get),
                          {"0.1.0"})
         self.assertEqual(script.registry_versions(self.package("java", "io.example:queue", "0.2.0"), get), {"0.1.0"})
+        self.assertEqual(script.registry_versions(self.package("rust", "example-queue", "0.2.0"), get), {"0.1.0"})
         self.assertEqual(script.registry_versions(self.package("python", "example-missing", "0.1.0"), get), set())
+        self.assertEqual(script.registry_versions(self.package("rust", "example-missing", "0.1.0"), get), set())
 
-    def test_a_language_without_a_registry_is_left_out(self) -> None:
+    def catalog(self, root: Path) -> None:
+        catalog = root / script.CATALOG_FILE
+        catalog.parent.mkdir(parents=True)
+        catalog.write_text(
+            "packages:\n"
+            "  queue:\n"
+            "    languages:\n"
+            "      go: {coordinate: example.com/x/queue, version: 0.2.0}\n"
+            "      python: {coordinate: example-queue, version: 0.2.0}\n"
+            "      rust: {coordinate: example-queue, version: 0.1.0, publicationMode: github-tag}\n"
+            "  gpu:\n"
+            "    languages:\n"
+            "      rust: {coordinate: example-gpu, version: 0.3.0, publicationMode: registry,\n"
+            "             registryId: crates-io}\n",
+            encoding="utf-8",
+        )
+
+    def test_a_crate_that_is_not_published_to_crates_io_is_left_out(self) -> None:
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
-            catalog = root / script.CATALOG_FILE
-            catalog.parent.mkdir(parents=True)
-            catalog.write_text(
-                "packages:\n"
-                "  queue:\n"
-                "    languages:\n"
-                "      go: {coordinate: example.com/x/queue, version: 0.2.0}\n"
-                "      rust: {coordinate: runtimeconditions-queue, version: 0.1.0}\n",
-                encoding="utf-8",
-            )
-            chosen = (["queue:go", "queue:rust"], [])
+            self.catalog(root)
+            chosen = (["queue:go", "queue:python", "queue:rust", "gpu:rust"], [])
             with unittest.mock.patch.object(script, "automatic_targets", return_value=chosen):
                 found = script.changes(root, "base", "head")
-        self.assertEqual(found, [Package("queue:go", "go", "example.com/x/queue", "0.2.0")])
+                setup = script.packages(root, "base", "head")
+        self.assertEqual(found, [
+            Package("gpu:rust", "rust", "example-gpu", "0.3.0"),
+            Package("queue:go", "go", "example.com/x/queue", "0.2.0"),
+            Package("queue:python", "python", "example-queue", "0.2.0"),
+        ])
+        self.assertEqual(setup, [
+            Package("queue:python", "python", "example-queue", "0.2.0"),
+            Package("gpu:rust", "rust", "example-gpu", "0.3.0"),
+        ])
 
     def test_the_newest_version_is_compared_by_number(self) -> None:
         self.assertEqual(script.newest({"0.9.0", "0.10.0", "0.2.1"}), "0.10.0")
@@ -179,6 +264,8 @@ class ChangesTests(unittest.TestCase):
             script.Change("env:python", "python", "example-env", "0.3.0", "0.3.0", True),
             script.Change("gpu:typescript", "typescript", "@example/gpu", "0.2.0", None, False),
             script.Change("gpu:java", "java", "io.example:gpu", "0.2.0", None, False),
+            script.Change("gpu:rust", "rust", "example-gpu", "0.2.0", None, False),
+            script.Change("env:rust", "rust", "example-env", "0.4.0", "0.3.0", False),
             script.Change("queue:go", "go", "example.com/x/queue", "0.1.0", "0.10.0", False),
         ]
         text = script.card([], after)
@@ -186,6 +273,10 @@ class ChangesTests(unittest.TestCase):
         self.assertIn("| env | Go | 0.3.0 | 0.4.0 | publishes 0.4.0 |", text)
         self.assertIn("| gpu | npm | — | 0.2.0 | first release, staged for approval on npmjs.com |", text)
         self.assertIn("| gpu | Maven Central | — | 0.2.0 | first release |", text)
+        self.assertIn(
+            "| gpu | crates.io | — | 0.2.0 | first release, published with the crates-io environment token |", text
+        )
+        self.assertIn("| env | crates.io | 0.3.0 | 0.4.0 | publishes 0.4.0 |", text)
         self.assertIn("| queue | Go | 0.10.0 | 0.1.0 | ⚠️ older than 0.10.0 on the registry; bump the version", text)
         # Versions already out are folded away.
         self.assertNotIn("| env | PyPI", text)
@@ -229,6 +320,58 @@ class CardTests(unittest.TestCase):
         self.assertNotIn("@example/fresh --file", text)
         self.assertNotIn("npm stage", text)
         self.assertIn("No setup needed (1)", text)
+
+    def test_crates_io_never_asks_for_setup_before_the_merge(self) -> None:
+        findings = [
+            script.Finding(crate("fresh"), script.CRATES_NEW),
+            script.Finding(crate("untrusted"), script.CRATES_NO_TRUST),
+            script.Finding(crate("fine"), script.READY),
+        ]
+        self.assertFalse(any(finding.state in script.ACTION for finding in findings))
+        text = script.card(findings)
+        self.assertIn("Nothing to set up on npm, PyPI or crates.io before these packages are published.", text)
+        self.assertIn("#### crates.io: new crates, nothing to do before the merge", text)
+        self.assertIn("**example-fresh** is not on crates.io yet", text)
+        self.assertIn("with the crates.io API token of the crates-io environment", text)
+        self.assertIn("After that first release, open the crate on crates.io", text)
+        self.assertIn("#### crates.io: add a trusted publisher, before or after the merge", text)
+        self.assertIn("**example-untrusted** is on crates.io, but the latest version was not published by", text)
+        self.assertIn("which needs the publish-update scope", text)
+        self.assertEqual(text.count("| Workflow filename | binding-publish-crates.yml |"), 2)
+        self.assertEqual(text.count("| Environment name | crates-io |"), 2)
+        self.assertEqual(text.count(f"| Repository owner | {script.OWNER} |"), 2)
+        # A crate and a PyPI project can share a name, so the list says the registry.
+        self.assertIn("- **example-fine** 0.2.0 on crates.io: trusted publishing is set", text)
+        self.assertIn("Go and Maven Central need no setup.", text)
+
+    def test_the_card_is_shown_for_steps_after_the_merge_too(self) -> None:
+        for state in (script.NPM_NEW, script.CRATES_NEW, script.CRATES_NO_TRUST, script.PYPI_NEW):
+            with self.subTest(state=state):
+                self.assertTrue(script.needed([script.Finding(crate("x"), state)], []))
+        done = [script.Finding(crate("x"), script.READY), script.Finding(npm("y"), script.PUBLISHED)]
+        self.assertFalse(script.needed(done, []))
+        self.assertTrue(script.needed(done, [script.Change("x:rust", "rust", "example-x", "0.2.0", "0.1.0", False)]))
+
+    def test_the_crates_values_match_the_publish_workflow(self) -> None:
+        crates = load_script("publish-crates.py")
+        self.assertEqual((crates.WORKFLOW, crates.ENVIRONMENT, crates.REGISTRY_ID),
+                         (script.CRATES_WORKFLOW, script.CRATES_ENVIRONMENT, script.CRATES_REGISTRY_ID))
+        workflow = yaml.safe_load((Path(__file__).parents[3] / ".github/workflows" / script.CRATES_WORKFLOW)
+                                  .read_text(encoding="utf-8"))
+        self.assertEqual(workflow["jobs"]["publish"]["environment"], script.CRATES_ENVIRONMENT)
+        self.assertIn(f"secrets.{crates.API_TOKEN}", json.dumps(workflow["jobs"]["publish"]))
+        # The card is posted on pull requests, so it says which token without naming the secret.
+        card = script.card([script.Finding(crate("x"), script.CRATES_NEW)])
+        self.assertNotIn(crates.API_TOKEN, card)
+        # Both scripts must agree on which Rust entries go to crates.io.
+        for config in ({"publicationMode": "registry", "registryId": "crates-io"}, {"publicationMode": "github-tag"},
+                       {"publicationMode": "registry", "registryId": "elsewhere"}):
+            with self.subTest(config=config):
+                catalog = {"packages": {"k": {"languages": {"rust": config}}}}
+                self.assertEqual(crates.on_crates_io(catalog, "k:rust"), script.on_registry("rust", config))
+        # The card's repository is the one packages.yaml names, which publish-crates.py reads.
+        catalog = yaml.safe_load((Path(__file__).parents[3] / script.CATALOG_FILE).read_text(encoding="utf-8"))
+        self.assertEqual(crates.repository(catalog), f"{script.OWNER}/{script.REPOSITORY}")
 
     def test_nothing_to_do_says_so(self) -> None:
         text = script.card([script.Finding(npm("fine"), script.PUBLISHED)])

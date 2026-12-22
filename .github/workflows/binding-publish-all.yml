@@ -1,11 +1,12 @@
 name: Publish bindings to every registry
 
 # One button for a release: checks what each registry would receive, then runs
-# the per-registry publish workflows (Go tags, PyPI, npm, Maven Central) side by
-# side and waits for them. Each registry is still published by its own workflow,
-# so npm and PyPI trusted publishing keep matching those workflow files, and the
-# pypi and maven-central environments still apply. They ask for approval only if
-# required reviewers are set on them, which they are not today.
+# the per-registry publish workflows (Go tags, PyPI, npm, Maven Central,
+# crates.io) side by side and waits for them. Each registry is still published
+# by its own workflow, so npm, PyPI and crates.io trusted publishing keep
+# matching those workflow files, and the pypi, maven-central and crates-io
+# environments still apply. They ask for approval only if required reviewers
+# are set on them, which they are not today.
 #
 # It also runs by itself after binding generation succeeds on main, for every
 # package and language, as a real run with setup_done and Maven auto publish on:
@@ -40,6 +41,10 @@ on:
         default: true
       java:
         description: 'Java: upload to Maven Central'
+        type: boolean
+        default: true
+      rust:
+        description: 'Rust: publish to crates.io'
         type: boolean
         default: true
       dry_run:
@@ -119,6 +124,7 @@ jobs:
       PYTHON: ${{ github.event_name == 'workflow_run' || inputs.python }}
       TYPESCRIPT: ${{ github.event_name == 'workflow_run' || inputs.typescript }}
       JAVA: ${{ github.event_name == 'workflow_run' || inputs.java }}
+      RUST: ${{ github.event_name == 'workflow_run' || inputs.rust }}
       SETUP_DONE: ${{ github.event_name == 'workflow_run' || inputs.setup_done }}
 
     steps:
@@ -148,6 +154,7 @@ jobs:
           [[ "$PYTHON" == true ]] && languages+=(python)
           [[ "$TYPESCRIPT" == true ]] && languages+=(typescript)
           [[ "$JAVA" == true ]] && languages+=(java)
+          [[ "$RUST" == true ]] && languages+=(rust)
           if [[ ${#languages[@]} -eq 0 ]]; then
             echo "::error::Select at least one language."
             exit 1

@@ -314,7 +314,10 @@ def publish(root: Path, targets: list[Target], execute: bool, everything: bool =
                     f" Add a trusted publisher to it on crates.io ({trusted_publisher(catalog)}), or give "
                     f"{API_TOKEN} the publish-update scope."
                     if name in updates
-                    else ""
+                    # crates.io takes only a few new crates from one account in a short time.
+                    else " If cargo said that too many new crates were published in a short time, run this "
+                    "workflow again after the time it gives; it goes on with the crates that are not on crates.io "
+                    "yet. See https://crates.io/docs/rate-limits."
                 )
             )
         if name in updates and used == api_token:

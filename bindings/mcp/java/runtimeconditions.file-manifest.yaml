@@ -1,0 +1,24 @@
+apiVersion: runtimeconditions.io/file-manifest/v1alpha1
+kind: RuntimeConditionsFileManifest
+files:
+    README.md: 0aa8f2ef52fe89c0590451183598215d99687806f0d7043b96e4f4305ebbd868
+    pom.xml: 0036bdb013e8e33f7d2837d1d8b9051c82d33a9ac095057c7fddc2f144073802
+    src/main/java/io/runtimeconditions/bindings/mcp/Alternatives.java: ba47d6a24e82473f24c1556d2fec4b321b68355732bb36e818b50987da61c59d
+    src/main/java/io/runtimeconditions/bindings/mcp/AlternativesItem.java: 524b3d811cc68869876fcdf231abaf0c80b6fc1de5c0800e57a15f7d0cc794a5
+    src/main/java/io/runtimeconditions/bindings/mcp/AlternativesItemEnv.java: 0478d57365e0267be933b969a0e8c6dd17b2309aa10fcc72a1be9a3497310b72
+    src/main/java/io/runtimeconditions/bindings/mcp/AlternativesItemEnvItem.java: 414cf56ff7a1e51b38e1a8404416154a7bc9db719c2b5a803cdfa7171dcedda2
+    src/main/java/io/runtimeconditions/bindings/mcp/AlternativesItemEnvItemProperty.java: 11bd8c57234004a69efd4f4e6ce7c92da0e804fdcb035437a652efec8009ebab
+    src/main/java/io/runtimeconditions/bindings/mcp/Auth.java: b0df0a15e1301b021681001e493c34eef0c8dd6bbb4c15f0adab4c867e102422
+    src/main/java/io/runtimeconditions/bindings/mcp/Bindings.java: 67c0376ec87d3a55e13243381ba4f2414689feea232189d996166b3ddf1e40e2
+    src/main/java/io/runtimeconditions/bindings/mcp/Configuration.java: 490e40c03c2852f82e4e2b07b1a0a4c2be251279fc96a5d56cf4ca92bbbfa290
+    src/main/java/io/runtimeconditions/bindings/mcp/ConfigurationEnv.java: 403d53ed3be47484c6488e9bd257bdf7fa897fc76e63e9d31e1a62aefbf3c868
+    src/main/java/io/runtimeconditions/bindings/mcp/ConfigurationEnvItem.java: cbde66a1a8ad805e97209309c9c3212bf9fbae791ae70d64e234b4149d00c07d
+    src/main/java/io/runtimeconditions/bindings/mcp/ConfigurationEnvItemProperty.java: b52785177443e514edb507b42bb594358771bb43995ac07b0cee2969d1e95604
+    src/main/java/io/runtimeconditions/bindings/mcp/Declaration.java: 41db08477a1f88743ef16ffd7159aa205bd70b4d388c6cd9055ed54f74538bab
+    src/main/java/io/runtimeconditions/bindings/mcp/RcToolServerField.java: 2aeacc46ae2fd39aaa0c6bd08c3610d341e92152cccb068f4b1bf3820b70f462
+    src/main/java/io/runtimeconditions/bindings/mcp/StreamableHttp.java: 9de635a56f2c5724fd120ef5e82d6983ed5e206786691d95cd235a1fb953698a
+    src/main/java/io/runtimeconditions/bindings/mcp/Tools.java: 0f3cc800dc8b0eff572a26baa290e428ef9feb76f5a52f3f1b036ffbadaf9062
+    src/main/resources/runtimeconditions/runtimeconditions.binding-model.yaml: 48dc1a25c505aa5ec22514bae0c3598c51080f9cb1a9521bd3b084dd5f952c56
+    src/main/resources/runtimeconditions/runtimeconditions.bindings.yaml: fb56c64584640350fbca71218d55ecd58831fae803c980e08626f1c3306db203
+    src/main/resources/runtimeconditions/runtimeconditions.extension.yaml: 025881d735c000529850658d587d9b1aea8a03a571702bfa62b0a773df34fd41
+    src/main/resources/runtimeconditions/runtimeconditions.file-manifest.yaml: f92fbf1711bdc01ff1d58b4ac070ebbf152491714739aff5c4d2b53fd42c736e

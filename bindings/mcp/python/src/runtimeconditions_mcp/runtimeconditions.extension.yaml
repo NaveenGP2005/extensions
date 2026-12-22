@@ -1,0 +1,204 @@
+apiVersion: runtimeconditions.io/v1alpha1
+kind: RuntimeConditionsExtensionDefinition
+metadata:
+  id: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+  version: 0.1.0
+  description: |-
+    Use this extension to declare that a workload discovers and calls tools from an MCP server.
+
+    This first release describes MCP servers reached through Streamable HTTP. It names the server in the
+    MCP Registry, optionally limits the tools the workload calls, and records the authentication mode that
+    an adapter must support. It does not describe a fixed endpoint or credentials.
+spec:
+  kinds:
+    - name: rc.tool_server
+      description: |-
+        A server that provides tools to an agentic workload through MCP.
+
+        Example: a workload that calls the search tools from an MCP server over Streamable HTTP.
+
+        ```condition
+        kind: rc.tool_server
+        interface:
+          type: streamable_http
+          server: io.example/search
+          tools: [search, fetch]
+          auth: bearer
+        ```
+  interfaceTypes:
+    - name: streamable_http
+      targetKind: rc.tool_server
+      description: |-
+        The workload discovers and calls the MCP server through the Streamable HTTP transport.
+
+        Example: a workload that calls an MCP server without restricting the available tools.
+
+        ```condition
+        kind: rc.tool_server
+        interface:
+          type: streamable_http
+          server: io.example/search
+        ```
+  interfaceFields:
+    - name: server
+      targetKind: rc.tool_server
+      targetType: streamable_http
+      description: The server name registered in the MCP Registry.
+    - name: tools
+      targetKind: rc.tool_server
+      targetType: streamable_http
+      description: The allowed MCP tool names. When omitted, the workload may call any tool.
+    - name: auth
+      targetKind: rc.tool_server
+      targetType: streamable_http
+      description: The client authentication mode, if known. Omission leaves the mode unspecified.
+  fieldValues:
+    - field: interface.auth
+      targetKind: rc.tool_server
+      targetType: streamable_http
+      values: [none, oauth, bearer]
+      valueDescriptions:
+        none: The client connects without authentication.
+        oauth: The client uses an SDK OAuth client provider.
+        bearer: The client sets a static bearer token or Authorization header.
+    - field: configuration.env[].property
+      targetKind: rc.tool_server
+      targetType: streamable_http
+      values: [url, token]
+      valueDescriptions:
+        url: The Streamable HTTP endpoint URL.
+        token: The sensitive authentication token.
+    - field: configuration.alternatives[].env[].property
+      targetKind: rc.tool_server
+      targetType: streamable_http
+      values: [url, token]
+      valueDescriptions:
+        url: The Streamable HTTP endpoint URL.
+        token: The sensitive authentication token.
+  schemas:
+    - id: tool-server-streamable-http
+      appliesToKind: rc.tool_server
+      appliesToInterfaceType: streamable_http
+      description: Checks the required MCP server name and the optional tool and authentication fields.
+      schema:
+        $schema: https://json-schema.org/draft/2020-12/schema
+        type: object
+        required: [kind, interface]
+        properties:
+          kind:
+            const: rc.tool_server
+            description: The namespaced kind of the MCP tool server condition.
+          interface:
+            type: object
+            required: [type, server]
+            description: The MCP tool server interface and its Streamable HTTP requirements.
+            properties:
+              type:
+                const: streamable_http
+                description: The Streamable HTTP interface type.
+              server:
+                type: string
+                minLength: 3
+                maxLength: 200
+                pattern: ^[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+$
+                not:
+                  pattern: '[^a-zA-Z0-9./_-]'
+                description: The server name registered in the MCP Registry.
+              tools:
+                type: array
+                minItems: 1
+                uniqueItems: true
+                description: Allowed tool names; omission means the workload may call any tool.
+                items:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]{1,128}$
+                  not:
+                    pattern: '[^A-Za-z0-9_.-]'
+                  description: The name of one MCP tool.
+              auth:
+                enum: [none, oauth, bearer]
+                description: Client authentication mode; omission leaves the mode unspecified.
+            additionalProperties: true
+        additionalProperties: true
+    - id: tool-server-streamable-http-configuration
+      appliesToKind: rc.tool_server
+      appliesToInterfaceType: streamable_http
+      description: Checks the optional workload configuration mappings for an MCP tool server.
+      schema:
+        $schema: https://json-schema.org/draft/2020-12/schema
+        type: object
+        properties:
+          configuration:
+            $ref: '#/$defs/configuration'
+            description: Optional environment variable mappings for the endpoint URL and token.
+        $defs:
+          configuration:
+            type: object
+            oneOf:
+              - required: [env]
+                properties:
+                  env:
+                    $ref: '#/$defs/envList'
+                    description: The environment variables that the workload reads.
+                additionalProperties: false
+              - required: [alternatives]
+                properties:
+                  alternatives:
+                    type: array
+                    minItems: 2
+                    items:
+                      type: object
+                      required: [env]
+                      properties:
+                        env:
+                          $ref: '#/$defs/envList'
+                          description: One list of environment variables that works on its own.
+                      additionalProperties: false
+                    description: Two or more alternative environment variable lists.
+                additionalProperties: false
+            description: One environment variable list or alternative lists.
+          envList:
+            type: array
+            minItems: 1
+            uniqueItems: true
+            items:
+              $ref: '#/$defs/envInput'
+            description: Environment variables and the settings they provide.
+          envInput:
+            type: object
+            required: [property, name]
+            properties:
+              property:
+                enum: [url, token]
+                description: The endpoint URL or authentication token setting.
+              name:
+                type: string
+                pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                not:
+                  pattern: '[^A-Za-z0-9_]'
+                description: The name of the workload environment variable.
+              sensitive:
+                type: boolean
+                description: Whether the environment variable contains a secret.
+              required:
+                type: boolean
+                description: Whether the workload requires the variable.
+            allOf:
+              - if:
+                  properties:
+                    property:
+                      const: token
+                      description: The mapping identifies an authentication token.
+                then:
+                  required: [sensitive]
+                  properties:
+                    sensitive:
+                      const: true
+                      description: Authentication token mappings must be marked sensitive.
+            additionalProperties: false
+            description: One environment variable and the setting it provides.
+  conditionFields:
+    - name: configuration
+      appliesToKinds: [rc.tool_server]
+      appliesToInterfaceTypes: [streamable_http]
+      description: Optional environment variable mappings for the MCP endpoint URL and sensitive token.

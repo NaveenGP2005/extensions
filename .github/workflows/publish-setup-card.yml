@@ -1,9 +1,11 @@
 name: Publishing setup card
 
-# Works out the npm and PyPI setup a pull request's packages need before they
-# can be published: a pending PyPI publisher for a new project, the approval of
-# a staged npm release, or the npm trust command for a package that has no
-# trusted publisher. See tooling/extension-bindings/ci/publish_setup.py.
+# Works out the npm, PyPI and crates.io setup a pull request's packages need
+# before they can be published: a pending PyPI publisher for a new project, the
+# approval of a staged npm release, or the npm trust command for a package that
+# has no trusted publisher. For crates.io it says which crates are published
+# with the token and need a trusted publisher added after their release. See
+# tooling/extension-bindings/ci/publish_setup.py.
 #
 # This workflow only reads: it has no secrets and a read-only token, so it is
 # safe on pull requests from forks. It saves the card as an artifact, and

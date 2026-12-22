@@ -1,0 +1,24 @@
+apiVersion: runtimeconditions.io/v1alpha1
+kind: RuntimeConditionsProfile
+metadata:
+  name: support-agent
+workload:
+  uri: https://example.com/support-agent
+extensions:
+  - https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml:0.1.0
+conditions:
+  - name: search-server
+    kind: rc.tool_server
+    interface:
+      type: streamable_http
+      server: io.example/search
+      tools: [search, fetch]
+      auth: bearer
+    configuration:
+      env:
+        - property: url
+          name: SEARCH_MCP_URL
+          required: true
+        - property: token
+          name: SEARCH_MCP_TOKEN
+          sensitive: true

@@ -1,0 +1,1513 @@
+apiVersion: runtimeconditions.io/binding-model/v1alpha1
+kind: RuntimeConditionsBindingModel
+metadata:
+    semanticSha256: 102a4e8c806f074055a4255b256a4cf8540e71c33d3561d5656824d638fcd204
+    normalizer:
+        name: rc-binding-model
+        version: 0.1.0
+        sha256: de7ebd0d2df1f49f086808c1ce471ecf1db02030f83d491ad181352ed93356a7
+coreProfileSchema:
+    id: https://runtimeconditions.io/schemas/profile/0.4.0/runtimeconditions.profile.schema.yaml
+    version: 0.4.0
+    semanticSha256: ed447dccefd7507d905b0b6177b1386d8ee96a1d053b731939a9a7ae973d5af1
+rootExtension:
+    id: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+    version: 0.1.0
+    semanticSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+extensions:
+    - id: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+      version: 0.1.0
+      semanticSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+      description: |-
+        Use this extension to declare that a workload discovers and calls tools from an MCP server.
+
+        This first release describes MCP servers reached through Streamable HTTP. It names the server in the
+        MCP Registry, optionally limits the tools the workload calls, and records the authentication mode that
+        an adapter must support. It does not describe a fixed endpoint or credentials.
+vocabulary:
+    owners:
+        - coordinate: condition-field:rc.tool_server:streamable_http:configuration
+          category: condition-field
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: configuration
+        - coordinate: field-domain:rc.tool_server:streamable_http:configuration.alternatives[].env[].property:"token"
+          category: field-value
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: configuration.alternatives[].env[].property
+          value: token
+        - coordinate: field-domain:rc.tool_server:streamable_http:configuration.alternatives[].env[].property:"url"
+          category: field-value
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: configuration.alternatives[].env[].property
+          value: url
+        - coordinate: field-domain:rc.tool_server:streamable_http:configuration.env[].property:"token"
+          category: field-value
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: configuration.env[].property
+          value: token
+        - coordinate: field-domain:rc.tool_server:streamable_http:configuration.env[].property:"url"
+          category: field-value
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: configuration.env[].property
+          value: url
+        - coordinate: field-domain:rc.tool_server:streamable_http:interface.auth:"bearer"
+          category: field-value
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: interface.auth
+          value: bearer
+        - coordinate: field-domain:rc.tool_server:streamable_http:interface.auth:"none"
+          category: field-value
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: interface.auth
+          value: none
+        - coordinate: field-domain:rc.tool_server:streamable_http:interface.auth:"oauth"
+          category: field-value
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: interface.auth
+          value: oauth
+        - coordinate: interface-field:rc.tool_server:streamable_http:auth
+          category: interface-field
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: interface.auth
+        - coordinate: interface-field:rc.tool_server:streamable_http:server
+          category: interface-field
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: interface.server
+        - coordinate: interface-field:rc.tool_server:streamable_http:tools
+          category: interface-field
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: interface.tools
+        - coordinate: interface:rc.tool_server:streamable_http
+          category: interface
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+        - coordinate: kind:rc.tool_server
+          category: kind
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+    ownedDeclarations:
+        - coordinate: kind:rc.tool_server
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          description: |-
+            A server that provides tools to an agentic workload through MCP.
+
+            Example: a workload that calls the search tools from an MCP server over Streamable HTTP.
+
+            ```condition
+            kind: rc.tool_server
+            interface:
+              type: streamable_http
+              server: io.example/search
+              tools: [search, fetch]
+              auth: bearer
+            ```
+          provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: kind:rc.tool_server
+    interfaces:
+        - coordinate: interface:rc.tool_server:streamable_http
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          type: streamable_http
+          description: |-
+            The workload discovers and calls the MCP server through the Streamable HTTP transport.
+
+            Example: a workload that calls an MCP server without restricting the available tools.
+
+            ```condition
+            kind: rc.tool_server
+            interface:
+              type: streamable_http
+              server: io.example/search
+            ```
+          provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: interface:rc.tool_server:streamable_http
+    conditionFields:
+        - coordinate: condition-field:rc.tool_server:streamable_http:configuration
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          description: Optional environment variable mappings for the MCP endpoint URL and sensitive token.
+          path: configuration
+          segments:
+            - name: configuration
+          provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: condition-field:rc.tool_server:streamable_http:configuration
+    interfaceFields:
+        - coordinate: interface-field:rc.tool_server:streamable_http:auth
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          description: The client authentication mode, if known. Omission leaves the mode unspecified.
+          path: interface.auth
+          segments:
+            - name: interface
+            - name: auth
+          provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: interface-field:rc.tool_server:streamable_http:auth
+        - coordinate: interface-field:rc.tool_server:streamable_http:server
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          description: The server name registered in the MCP Registry.
+          path: interface.server
+          segments:
+            - name: interface
+            - name: server
+          provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: interface-field:rc.tool_server:streamable_http:server
+        - coordinate: interface-field:rc.tool_server:streamable_http:tools
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          description: The allowed MCP tool names. When omitted, the workload may call any tool.
+          path: interface.tools
+          segments:
+            - name: interface
+            - name: tools
+          provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: interface-field:rc.tool_server:streamable_http:tools
+    valueDomains:
+        - coordinate: field-domain:rc.tool_server:streamable_http:configuration.alternatives[].env[].property
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: configuration.alternatives[].env[].property
+          segments:
+            - name: configuration
+            - name: alternatives
+              array: true
+            - name: env
+              array: true
+            - name: property
+          values:
+            - value: token
+              description: The sensitive authentication token.
+            - value: url
+              description: The Streamable HTTP endpoint URL.
+          provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: field-domain:rc.tool_server:streamable_http:configuration.alternatives[].env[].property
+        - coordinate: field-domain:rc.tool_server:streamable_http:configuration.env[].property
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: configuration.env[].property
+          segments:
+            - name: configuration
+            - name: env
+              array: true
+            - name: property
+          values:
+            - value: token
+              description: The sensitive authentication token.
+            - value: url
+              description: The Streamable HTTP endpoint URL.
+          provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: field-domain:rc.tool_server:streamable_http:configuration.env[].property
+        - coordinate: field-domain:rc.tool_server:streamable_http:interface.auth
+          owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+          kind: rc.tool_server
+          interfaceType: streamable_http
+          path: interface.auth
+          segments:
+            - name: interface
+            - name: auth
+          values:
+            - value: bearer
+              description: The client sets a static bearer token or Authorization header.
+            - value: none
+              description: The client connects without authentication.
+            - value: oauth
+              description: The client uses an SDK OAuth client provider.
+          provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: field-domain:rc.tool_server:streamable_http:interface.auth
+scopes:
+    - coordinate: rc.tool_server:streamable_http
+      kind: rc.tool_server
+      interfaceType: streamable_http
+      applicableSchemas:
+        - https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+        - https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+      projection:
+        kind: object
+        required:
+            - interface
+        properties:
+            - name: configuration
+              shape:
+                kind: object
+                properties:
+                    - name: alternatives
+                      shape:
+                        kind: array
+                        items:
+                            kind: object
+                            required:
+                                - env
+                            properties:
+                                - name: env
+                                  required: true
+                                  shape:
+                                    kind: array
+                                    items:
+                                        kind: object
+                                        required:
+                                            - name
+                                            - property
+                                        properties:
+                                            - name: name
+                                              required: true
+                                              shape:
+                                                kind: scalar
+                                                scalar: string
+                                                constraints:
+                                                    not:
+                                                        pattern: '[^A-Za-z0-9_]'
+                                                    pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                                                description: The name of the workload environment variable.
+                                                provenance:
+                                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                    jsonPointer: /$defs/envInput/properties/name
+                                              provenance:
+                                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                jsonPointer: /$defs/envInput/properties/name
+                                            - name: property
+                                              required: true
+                                              shape:
+                                                kind: scalar
+                                                scalar: string
+                                                values:
+                                                    - value: token
+                                                      description: The sensitive authentication token.
+                                                    - value: url
+                                                      description: The Streamable HTTP endpoint URL.
+                                                description: The endpoint URL or authentication token setting.
+                                                provenance:
+                                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                    jsonPointer: /$defs/envInput/properties/property
+                                              provenance:
+                                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                jsonPointer: /$defs/envInput/properties/property
+                                            - name: required
+                                              shape:
+                                                kind: scalar
+                                                scalar: boolean
+                                                description: Whether the workload requires the variable.
+                                                provenance:
+                                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                    jsonPointer: /$defs/envInput/properties/required
+                                              provenance:
+                                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                jsonPointer: /$defs/envInput/properties/required
+                                            - name: sensitive
+                                              shape:
+                                                kind: scalar
+                                                scalar: boolean
+                                                description: Whether the environment variable contains a secret.
+                                                provenance:
+                                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                    jsonPointer: /$defs/envInput/properties/sensitive
+                                              provenance:
+                                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                jsonPointer: /$defs/envInput/properties/sensitive
+                                        description: One environment variable and the setting it provides.
+                                        provenance:
+                                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                            jsonPointer: /$defs/envInput
+                                    constraints:
+                                        minItems: 1
+                                        uniqueItems: true
+                                    description: One list of environment variables that works on its own.
+                                    provenance:
+                                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                        jsonPointer: /$defs/envList
+                                  provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/configuration/oneOf/0/properties/alternatives/items/properties/env
+                            provenance:
+                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                jsonPointer: /$defs/configuration/oneOf/0/properties/alternatives/items
+                        constraints:
+                            minItems: 2
+                        description: Two or more alternative environment variable lists.
+                        provenance:
+                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                            jsonPointer: /$defs/configuration/oneOf/0/properties/alternatives
+                      provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                        jsonPointer: /$defs/configuration/oneOf/0/properties/alternatives
+                    - name: env
+                      shape:
+                        kind: array
+                        items:
+                            kind: object
+                            required:
+                                - name
+                                - property
+                            properties:
+                                - name: name
+                                  required: true
+                                  shape:
+                                    kind: scalar
+                                    scalar: string
+                                    constraints:
+                                        not:
+                                            pattern: '[^A-Za-z0-9_]'
+                                        pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                                    description: The name of the workload environment variable.
+                                    provenance:
+                                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                        jsonPointer: /$defs/envInput/properties/name
+                                  provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/envInput/properties/name
+                                - name: property
+                                  required: true
+                                  shape:
+                                    kind: scalar
+                                    scalar: string
+                                    values:
+                                        - value: token
+                                          description: The sensitive authentication token.
+                                        - value: url
+                                          description: The Streamable HTTP endpoint URL.
+                                    description: The endpoint URL or authentication token setting.
+                                    provenance:
+                                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                        jsonPointer: /$defs/envInput/properties/property
+                                  provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/envInput/properties/property
+                                - name: required
+                                  shape:
+                                    kind: scalar
+                                    scalar: boolean
+                                    description: Whether the workload requires the variable.
+                                    provenance:
+                                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                        jsonPointer: /$defs/envInput/properties/required
+                                  provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/envInput/properties/required
+                                - name: sensitive
+                                  shape:
+                                    kind: scalar
+                                    scalar: boolean
+                                    description: Whether the environment variable contains a secret.
+                                    provenance:
+                                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                        jsonPointer: /$defs/envInput/properties/sensitive
+                                  provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/envInput/properties/sensitive
+                            description: One environment variable and the setting it provides.
+                            provenance:
+                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                jsonPointer: /$defs/envInput
+                        constraints:
+                            minItems: 1
+                            uniqueItems: true
+                        description: The environment variables that the workload reads.
+                        provenance:
+                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                            jsonPointer: /$defs/envList
+                      provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                        jsonPointer: /$defs/configuration/oneOf/1/properties/env
+                description: |-
+                    Optional environment variable mappings for the MCP endpoint URL and sensitive token.
+
+                    Optional environment variable mappings for the endpoint URL and token.
+                provenance:
+                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                    jsonPointer: /$defs/configuration
+              provenance:
+                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                jsonPointer: /properties/configuration
+            - name: interface
+              required: true
+              shape:
+                kind: object
+                required:
+                    - server
+                properties:
+                    - name: auth
+                      shape:
+                        kind: scalar
+                        scalar: string
+                        values:
+                            - value: bearer
+                              description: The client sets a static bearer token or Authorization header.
+                            - value: none
+                              description: The client connects without authentication.
+                            - value: oauth
+                              description: The client uses an SDK OAuth client provider.
+                        description: |-
+                            The client authentication mode, if known. Omission leaves the mode unspecified.
+
+                            Client authentication mode; omission leaves the mode unspecified.
+                        provenance:
+                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                            jsonPointer: /properties/interface/properties/auth
+                      provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                        jsonPointer: /properties/interface/properties/auth
+                    - name: server
+                      required: true
+                      shape:
+                        kind: scalar
+                        scalar: string
+                        constraints:
+                            maxLength: 200
+                            minLength: 3
+                            not:
+                                pattern: '[^a-zA-Z0-9./_-]'
+                            pattern: ^[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+$
+                        description: |-
+                            The server name registered in the MCP Registry.
+
+                            The server name registered in the MCP Registry.
+                        provenance:
+                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                            jsonPointer: /properties/interface/properties/server
+                      provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                        jsonPointer: /properties/interface/properties/server
+                    - name: tools
+                      shape:
+                        kind: array
+                        items:
+                            kind: scalar
+                            scalar: string
+                            constraints:
+                                not:
+                                    pattern: '[^A-Za-z0-9_.-]'
+                                pattern: ^[A-Za-z0-9_.-]{1,128}$
+                            description: The name of one MCP tool.
+                            provenance:
+                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                                jsonPointer: /properties/interface/properties/tools/items
+                        constraints:
+                            minItems: 1
+                            uniqueItems: true
+                        description: |-
+                            The allowed MCP tool names. When omitted, the workload may call any tool.
+
+                            Allowed tool names; omission means the workload may call any tool.
+                        provenance:
+                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                            jsonPointer: /properties/interface/properties/tools
+                      provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                        jsonPointer: /properties/interface/properties/tools
+                description: |-
+                    The workload discovers and calls the MCP server through the Streamable HTTP transport.
+
+                    Example: a workload that calls an MCP server without restricting the available tools.
+
+                    ```condition
+                    kind: rc.tool_server
+                    interface:
+                      type: streamable_http
+                      server: io.example/search
+                    ```
+
+                    The MCP tool server interface and its Streamable HTTP requirements.
+                provenance:
+                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                    jsonPointer: /properties/interface
+              provenance:
+                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                jsonPointer: /properties/interface
+        provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+schemas:
+    - coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+      owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+      id: tool-server-streamable-http
+      kind: rc.tool_server
+      interfaceType: streamable_http
+      exact:
+        $schema: https://json-schema.org/draft/2020-12/schema
+        additionalProperties: true
+        properties:
+            interface:
+                additionalProperties: true
+                description: The MCP tool server interface and its Streamable HTTP requirements.
+                properties:
+                    auth:
+                        description: Client authentication mode; omission leaves the mode unspecified.
+                        enum:
+                            - bearer
+                            - none
+                            - oauth
+                    server:
+                        description: The server name registered in the MCP Registry.
+                        maxLength: 200
+                        minLength: 3
+                        not:
+                            pattern: '[^a-zA-Z0-9./_-]'
+                        pattern: ^[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+$
+                        type: string
+                    tools:
+                        description: Allowed tool names; omission means the workload may call any tool.
+                        items:
+                            description: The name of one MCP tool.
+                            not:
+                                pattern: '[^A-Za-z0-9_.-]'
+                            pattern: ^[A-Za-z0-9_.-]{1,128}$
+                            type: string
+                        minItems: 1
+                        type: array
+                        uniqueItems: true
+                    type:
+                        const: streamable_http
+                        description: The Streamable HTTP interface type.
+                required:
+                    - server
+                    - type
+                type: object
+            kind:
+                const: rc.tool_server
+                description: The namespaced kind of the MCP tool server condition.
+        required:
+            - interface
+            - kind
+        type: object
+      projection:
+        kind: object
+        required:
+            - interface
+        properties:
+            - name: interface
+              required: true
+              shape:
+                kind: object
+                required:
+                    - server
+                properties:
+                    - name: auth
+                      shape:
+                        kind: scalar
+                        scalar: string
+                        values:
+                            - value: bearer
+                              description: The client sets a static bearer token or Authorization header.
+                            - value: none
+                              description: The client connects without authentication.
+                            - value: oauth
+                              description: The client uses an SDK OAuth client provider.
+                        description: |-
+                            The client authentication mode, if known. Omission leaves the mode unspecified.
+
+                            Client authentication mode; omission leaves the mode unspecified.
+                        provenance:
+                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                            jsonPointer: /properties/interface/properties/auth
+                      provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                        jsonPointer: /properties/interface/properties/auth
+                    - name: server
+                      required: true
+                      shape:
+                        kind: scalar
+                        scalar: string
+                        constraints:
+                            maxLength: 200
+                            minLength: 3
+                            not:
+                                pattern: '[^a-zA-Z0-9./_-]'
+                            pattern: ^[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+$
+                        description: |-
+                            The server name registered in the MCP Registry.
+
+                            The server name registered in the MCP Registry.
+                        provenance:
+                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                            jsonPointer: /properties/interface/properties/server
+                      provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                        jsonPointer: /properties/interface/properties/server
+                    - name: tools
+                      shape:
+                        kind: array
+                        items:
+                            kind: scalar
+                            scalar: string
+                            constraints:
+                                not:
+                                    pattern: '[^A-Za-z0-9_.-]'
+                                pattern: ^[A-Za-z0-9_.-]{1,128}$
+                            description: The name of one MCP tool.
+                            provenance:
+                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                                jsonPointer: /properties/interface/properties/tools/items
+                        constraints:
+                            minItems: 1
+                            uniqueItems: true
+                        description: |-
+                            The allowed MCP tool names. When omitted, the workload may call any tool.
+
+                            Allowed tool names; omission means the workload may call any tool.
+                        provenance:
+                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                            jsonPointer: /properties/interface/properties/tools
+                      provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                        jsonPointer: /properties/interface/properties/tools
+                description: |-
+                    The workload discovers and calls the MCP server through the Streamable HTTP transport.
+
+                    Example: a workload that calls an MCP server without restricting the available tools.
+
+                    ```condition
+                    kind: rc.tool_server
+                    interface:
+                      type: streamable_http
+                      server: io.example/search
+                    ```
+
+                    The MCP tool server interface and its Streamable HTTP requirements.
+                provenance:
+                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                    jsonPointer: /properties/interface
+              provenance:
+                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+                jsonPointer: /properties/interface
+        provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+      provenance:
+        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http
+    - coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+      owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+      id: tool-server-streamable-http-configuration
+      kind: rc.tool_server
+      interfaceType: streamable_http
+      exact:
+        $defs:
+            configuration:
+                description: One environment variable list or alternative lists.
+                oneOf:
+                    - additionalProperties: false
+                      properties:
+                        alternatives:
+                            description: Two or more alternative environment variable lists.
+                            items:
+                                additionalProperties: false
+                                properties:
+                                    env:
+                                        $ref: '#/$defs/envList'
+                                        description: One list of environment variables that works on its own.
+                                required:
+                                    - env
+                                type: object
+                            minItems: 2
+                            type: array
+                      required:
+                        - alternatives
+                    - additionalProperties: false
+                      properties:
+                        env:
+                            $ref: '#/$defs/envList'
+                            description: The environment variables that the workload reads.
+                      required:
+                        - env
+                type: object
+            envInput:
+                additionalProperties: false
+                allOf:
+                    - if:
+                        properties:
+                            property:
+                                const: token
+                                description: The mapping identifies an authentication token.
+                      then:
+                        properties:
+                            sensitive:
+                                const: true
+                                description: Authentication token mappings must be marked sensitive.
+                        required:
+                            - sensitive
+                description: One environment variable and the setting it provides.
+                properties:
+                    name:
+                        description: The name of the workload environment variable.
+                        not:
+                            pattern: '[^A-Za-z0-9_]'
+                        pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                        type: string
+                    property:
+                        description: The endpoint URL or authentication token setting.
+                        enum:
+                            - token
+                            - url
+                    required:
+                        description: Whether the workload requires the variable.
+                        type: boolean
+                    sensitive:
+                        description: Whether the environment variable contains a secret.
+                        type: boolean
+                required:
+                    - name
+                    - property
+                type: object
+            envList:
+                description: Environment variables and the settings they provide.
+                items:
+                    $ref: '#/$defs/envInput'
+                minItems: 1
+                type: array
+                uniqueItems: true
+        $schema: https://json-schema.org/draft/2020-12/schema
+        properties:
+            configuration:
+                $ref: '#/$defs/configuration'
+                description: Optional environment variable mappings for the endpoint URL and token.
+        type: object
+      projection:
+        kind: object
+        properties:
+            - name: configuration
+              shape:
+                kind: object
+                properties:
+                    - name: alternatives
+                      shape:
+                        kind: array
+                        items:
+                            kind: object
+                            required:
+                                - env
+                            properties:
+                                - name: env
+                                  required: true
+                                  shape:
+                                    kind: array
+                                    items:
+                                        kind: object
+                                        required:
+                                            - name
+                                            - property
+                                        properties:
+                                            - name: name
+                                              required: true
+                                              shape:
+                                                kind: scalar
+                                                scalar: string
+                                                constraints:
+                                                    not:
+                                                        pattern: '[^A-Za-z0-9_]'
+                                                    pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                                                description: The name of the workload environment variable.
+                                                provenance:
+                                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                    jsonPointer: /$defs/envInput/properties/name
+                                              provenance:
+                                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                jsonPointer: /$defs/envInput/properties/name
+                                            - name: property
+                                              required: true
+                                              shape:
+                                                kind: scalar
+                                                scalar: string
+                                                values:
+                                                    - value: token
+                                                      description: The sensitive authentication token.
+                                                    - value: url
+                                                      description: The Streamable HTTP endpoint URL.
+                                                description: The endpoint URL or authentication token setting.
+                                                provenance:
+                                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                    jsonPointer: /$defs/envInput/properties/property
+                                              provenance:
+                                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                jsonPointer: /$defs/envInput/properties/property
+                                            - name: required
+                                              shape:
+                                                kind: scalar
+                                                scalar: boolean
+                                                description: Whether the workload requires the variable.
+                                                provenance:
+                                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                    jsonPointer: /$defs/envInput/properties/required
+                                              provenance:
+                                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                jsonPointer: /$defs/envInput/properties/required
+                                            - name: sensitive
+                                              shape:
+                                                kind: scalar
+                                                scalar: boolean
+                                                description: Whether the environment variable contains a secret.
+                                                provenance:
+                                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                    jsonPointer: /$defs/envInput/properties/sensitive
+                                              provenance:
+                                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                jsonPointer: /$defs/envInput/properties/sensitive
+                                        description: One environment variable and the setting it provides.
+                                        provenance:
+                                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                            jsonPointer: /$defs/envInput
+                                    constraints:
+                                        minItems: 1
+                                        uniqueItems: true
+                                    description: One list of environment variables that works on its own.
+                                    provenance:
+                                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                        jsonPointer: /$defs/envList
+                                  provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/configuration/oneOf/0/properties/alternatives/items/properties/env
+                            provenance:
+                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                jsonPointer: /$defs/configuration/oneOf/0/properties/alternatives/items
+                        constraints:
+                            minItems: 2
+                        description: Two or more alternative environment variable lists.
+                        provenance:
+                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                            jsonPointer: /$defs/configuration/oneOf/0/properties/alternatives
+                      provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                        jsonPointer: /$defs/configuration/oneOf/0/properties/alternatives
+                    - name: env
+                      shape:
+                        kind: array
+                        items:
+                            kind: object
+                            required:
+                                - name
+                                - property
+                            properties:
+                                - name: name
+                                  required: true
+                                  shape:
+                                    kind: scalar
+                                    scalar: string
+                                    constraints:
+                                        not:
+                                            pattern: '[^A-Za-z0-9_]'
+                                        pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                                    description: The name of the workload environment variable.
+                                    provenance:
+                                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                        jsonPointer: /$defs/envInput/properties/name
+                                  provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/envInput/properties/name
+                                - name: property
+                                  required: true
+                                  shape:
+                                    kind: scalar
+                                    scalar: string
+                                    values:
+                                        - value: token
+                                          description: The sensitive authentication token.
+                                        - value: url
+                                          description: The Streamable HTTP endpoint URL.
+                                    description: The endpoint URL or authentication token setting.
+                                    provenance:
+                                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                        jsonPointer: /$defs/envInput/properties/property
+                                  provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/envInput/properties/property
+                                - name: required
+                                  shape:
+                                    kind: scalar
+                                    scalar: boolean
+                                    description: Whether the workload requires the variable.
+                                    provenance:
+                                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                        jsonPointer: /$defs/envInput/properties/required
+                                  provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/envInput/properties/required
+                                - name: sensitive
+                                  shape:
+                                    kind: scalar
+                                    scalar: boolean
+                                    description: Whether the environment variable contains a secret.
+                                    provenance:
+                                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                        jsonPointer: /$defs/envInput/properties/sensitive
+                                  provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/envInput/properties/sensitive
+                            description: One environment variable and the setting it provides.
+                            provenance:
+                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                jsonPointer: /$defs/envInput
+                        constraints:
+                            minItems: 1
+                            uniqueItems: true
+                        description: The environment variables that the workload reads.
+                        provenance:
+                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                            jsonPointer: /$defs/envList
+                      provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                        jsonPointer: /$defs/configuration/oneOf/1/properties/env
+                description: |-
+                    Optional environment variable mappings for the MCP endpoint URL and sensitive token.
+
+                    Optional environment variable mappings for the endpoint URL and token.
+                provenance:
+                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                    jsonPointer: /$defs/configuration
+              provenance:
+                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                jsonPointer: /properties/configuration
+        provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+      definitions:
+        - name: configuration
+          jsonPointer: /$defs/configuration
+          shape:
+            kind: object
+            properties:
+                - name: alternatives
+                  shape:
+                    kind: array
+                    items:
+                        kind: object
+                        required:
+                            - env
+                        properties:
+                            - name: env
+                              required: true
+                              shape:
+                                kind: array
+                                items:
+                                    kind: object
+                                    required:
+                                        - name
+                                        - property
+                                    properties:
+                                        - name: name
+                                          required: true
+                                          shape:
+                                            kind: scalar
+                                            scalar: string
+                                            constraints:
+                                                not:
+                                                    pattern: '[^A-Za-z0-9_]'
+                                                pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                                            description: The name of the workload environment variable.
+                                            provenance:
+                                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                jsonPointer: /$defs/envInput/properties/name
+                                          provenance:
+                                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                            jsonPointer: /$defs/envInput/properties/name
+                                        - name: property
+                                          required: true
+                                          shape:
+                                            kind: scalar
+                                            scalar: string
+                                            values:
+                                                - value: token
+                                                - value: url
+                                            description: The endpoint URL or authentication token setting.
+                                            provenance:
+                                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                jsonPointer: /$defs/envInput/properties/property
+                                          provenance:
+                                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                            jsonPointer: /$defs/envInput/properties/property
+                                        - name: required
+                                          shape:
+                                            kind: scalar
+                                            scalar: boolean
+                                            description: Whether the workload requires the variable.
+                                            provenance:
+                                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                jsonPointer: /$defs/envInput/properties/required
+                                          provenance:
+                                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                            jsonPointer: /$defs/envInput/properties/required
+                                        - name: sensitive
+                                          shape:
+                                            kind: scalar
+                                            scalar: boolean
+                                            description: Whether the environment variable contains a secret.
+                                            provenance:
+                                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                                jsonPointer: /$defs/envInput/properties/sensitive
+                                          provenance:
+                                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                            jsonPointer: /$defs/envInput/properties/sensitive
+                                    description: One environment variable and the setting it provides.
+                                    provenance:
+                                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                        jsonPointer: /$defs/envInput
+                                constraints:
+                                    minItems: 1
+                                    uniqueItems: true
+                                description: One list of environment variables that works on its own.
+                                provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/envList
+                              provenance:
+                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                jsonPointer: /$defs/configuration/oneOf/0/properties/alternatives/items/properties/env
+                        provenance:
+                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                            jsonPointer: /$defs/configuration/oneOf/0/properties/alternatives/items
+                    constraints:
+                        minItems: 2
+                    description: Two or more alternative environment variable lists.
+                    provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                        jsonPointer: /$defs/configuration/oneOf/0/properties/alternatives
+                  provenance:
+                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                    jsonPointer: /$defs/configuration/oneOf/0/properties/alternatives
+                - name: env
+                  shape:
+                    kind: array
+                    items:
+                        kind: object
+                        required:
+                            - name
+                            - property
+                        properties:
+                            - name: name
+                              required: true
+                              shape:
+                                kind: scalar
+                                scalar: string
+                                constraints:
+                                    not:
+                                        pattern: '[^A-Za-z0-9_]'
+                                    pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                                description: The name of the workload environment variable.
+                                provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/envInput/properties/name
+                              provenance:
+                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                jsonPointer: /$defs/envInput/properties/name
+                            - name: property
+                              required: true
+                              shape:
+                                kind: scalar
+                                scalar: string
+                                values:
+                                    - value: token
+                                    - value: url
+                                description: The endpoint URL or authentication token setting.
+                                provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/envInput/properties/property
+                              provenance:
+                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                jsonPointer: /$defs/envInput/properties/property
+                            - name: required
+                              shape:
+                                kind: scalar
+                                scalar: boolean
+                                description: Whether the workload requires the variable.
+                                provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/envInput/properties/required
+                              provenance:
+                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                jsonPointer: /$defs/envInput/properties/required
+                            - name: sensitive
+                              shape:
+                                kind: scalar
+                                scalar: boolean
+                                description: Whether the environment variable contains a secret.
+                                provenance:
+                                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                    jsonPointer: /$defs/envInput/properties/sensitive
+                              provenance:
+                                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                                jsonPointer: /$defs/envInput/properties/sensitive
+                        description: One environment variable and the setting it provides.
+                        provenance:
+                            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                            jsonPointer: /$defs/envInput
+                    constraints:
+                        minItems: 1
+                        uniqueItems: true
+                    description: The environment variables that the workload reads.
+                    provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                        jsonPointer: /$defs/envList
+                  provenance:
+                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                    jsonPointer: /$defs/configuration/oneOf/1/properties/env
+            description: One environment variable list or alternative lists.
+            provenance:
+                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                jsonPointer: /$defs/configuration
+          provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+            jsonPointer: /$defs/configuration
+        - name: envInput
+          jsonPointer: /$defs/envInput
+          shape:
+            kind: object
+            required:
+                - name
+                - property
+            properties:
+                - name: name
+                  required: true
+                  shape:
+                    kind: scalar
+                    scalar: string
+                    constraints:
+                        not:
+                            pattern: '[^A-Za-z0-9_]'
+                        pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                    description: The name of the workload environment variable.
+                    provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                        jsonPointer: /$defs/envInput/properties/name
+                  provenance:
+                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                    jsonPointer: /$defs/envInput/properties/name
+                - name: property
+                  required: true
+                  shape:
+                    kind: scalar
+                    scalar: string
+                    values:
+                        - value: token
+                        - value: url
+                    description: The endpoint URL or authentication token setting.
+                    provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                        jsonPointer: /$defs/envInput/properties/property
+                  provenance:
+                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                    jsonPointer: /$defs/envInput/properties/property
+                - name: required
+                  shape:
+                    kind: scalar
+                    scalar: boolean
+                    description: Whether the workload requires the variable.
+                    provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                        jsonPointer: /$defs/envInput/properties/required
+                  provenance:
+                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                    jsonPointer: /$defs/envInput/properties/required
+                - name: sensitive
+                  shape:
+                    kind: scalar
+                    scalar: boolean
+                    description: Whether the environment variable contains a secret.
+                    provenance:
+                        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                        jsonPointer: /$defs/envInput/properties/sensitive
+                  provenance:
+                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                    jsonPointer: /$defs/envInput/properties/sensitive
+            description: One environment variable and the setting it provides.
+            provenance:
+                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                jsonPointer: /$defs/envInput
+          provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+            jsonPointer: /$defs/envInput
+        - name: envList
+          jsonPointer: /$defs/envList
+          shape:
+            kind: array
+            items:
+                kind: ref
+                ref: '#/$defs/envInput'
+                provenance:
+                    owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                    extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                    coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                    jsonPointer: /$defs/envList/items
+            constraints:
+                minItems: 1
+                uniqueItems: true
+            description: Environment variables and the settings they provide.
+            provenance:
+                owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+                extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+                coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+                jsonPointer: /$defs/envList
+          provenance:
+            owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+            extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+            coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration
+            jsonPointer: /$defs/envList
+      provenance:
+        owner: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml
+        extensionSha256: 31a8240e6ada115cee41b47bd74ea3811059d48fa838693083d2996c5ca5ea85
+        coordinate: https://runtimeconditions.io/extensions/rc/mcp/0.1.0/runtimeconditions.extension.yaml#schema:tool-server-streamable-http-configuration

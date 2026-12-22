@@ -1,0 +1,13 @@
+apiVersion: runtimeconditions.io/file-manifest/v1alpha1
+kind: RuntimeConditionsFileManifest
+files:
+    MANIFEST.in: d51e89c4c7c5e16c06d543c7aac32df945dd4f536e578b6ad089b68a6f489fca
+    README.md: 7a8d950e45355c651a719c76de289dc5a0e0e03d84609080b8de7bae7bcf199b
+    pyproject.toml: 97f8914fc0c84ef7a4458168211761b85ef65a66aef3f257c31f60ceb33b8b83
+    src/runtimeconditions_mcp/__init__.py: 05592f2951a8a6874e7b7c0dcc56ddd0616b1e96cdf8805a1a565f95f00ea5bc
+    src/runtimeconditions_mcp/bindings.py: e92cffc2f136dad953094e349035028d10406786a928a317753937a053e270ad
+    src/runtimeconditions_mcp/py.typed: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+    src/runtimeconditions_mcp/runtimeconditions.binding-model.yaml: 48dc1a25c505aa5ec22514bae0c3598c51080f9cb1a9521bd3b084dd5f952c56
+    src/runtimeconditions_mcp/runtimeconditions.binding-release.yaml: 7acf672157d804dfcca46eda0bdd76e482859bc20952fc079bad8a95658bc848
+    src/runtimeconditions_mcp/runtimeconditions.bindings.yaml: b295891473b4feeb810f2b134f2f2d6700441b9d4c3a033ce98edfee81789715
+    src/runtimeconditions_mcp/runtimeconditions.extension.yaml: 025881d735c000529850658d587d9b1aea8a03a571702bfa62b0a773df34fd41
