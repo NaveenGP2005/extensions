@@ -1,0 +1,47 @@
+apiVersion: runtimeconditions.io/v1alpha1
+kind: RuntimeConditionsProfile
+metadata:
+  name: multi-backend-storage
+workload:
+  uri: https://example.com/multi-backend-storage
+extensions:
+  - https://runtimeconditions.io/extensions/rc/object-storage/0.1.0/runtimeconditions.extension.yaml:0.1.0
+conditions:
+  - name: object-store
+    kind: rc.object_storage
+    interface:
+      type: any
+      access: [read, write]
+    configuration:
+      alternatives:
+        - type: s3_compatible
+          env:
+            - property: selector
+              name: STORAGE_BACKEND
+              required: true
+            - property: bucket
+              name: S3_BUCKET
+              required: true
+            - property: endpoint
+              name: S3_ENDPOINT_URL
+              required: true
+        - type: gcs
+          env:
+            - property: selector
+              name: STORAGE_BACKEND
+              required: true
+            - property: bucket
+              name: GCS_BUCKET
+              required: true
+        - type: azure_blob
+          env:
+            - property: selector
+              name: STORAGE_BACKEND
+              required: true
+            - property: bucket
+              name: AZURE_STORAGE_CONTAINER
+              required: true
+            - property: connectionString
+              name: AZURE_STORAGE_CONNECTION_STRING
+              sensitive: true
+              required: true

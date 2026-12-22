@@ -1,0 +1,33 @@
+apiVersion: runtimeconditions.io/v1alpha1
+kind: RuntimeConditionsProfile
+metadata:
+  name: bucket-read-write
+workload:
+  uri: https://example.com/bucket-read-write
+extensions:
+  - https://runtimeconditions.io/extensions/rc/object-storage/0.1.0/runtimeconditions.extension.yaml:0.1.0
+conditions:
+  - name: artifacts-bucket
+    kind: rc.object_storage
+    interface:
+      type: s3_compatible
+      access: [read, write]
+      pathStyle: true
+    configuration:
+      env:
+        - property: bucket
+          name: OBJECT_STORAGE_BUCKET
+          required: true
+        - property: endpoint
+          name: S3_ENDPOINT_URL
+          required: true
+        - property: region
+          name: S3_REGION
+        - property: accessKey
+          name: S3_ACCESS_KEY_ID
+          sensitive: true
+          required: true
+        - property: secretKey
+          name: S3_SECRET_ACCESS_KEY
+          sensitive: true
+          required: true

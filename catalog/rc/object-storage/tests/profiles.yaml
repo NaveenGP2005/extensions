@@ -1,0 +1,468 @@
+# Code-derived object storage Conditions and negative validation cases.
+# Entries with expect: fail must be rejected, and reason explains why.
+
+# ---------------- s3_compatible ----------------
+- id: S3C01-boto3-path-style-read-write
+  source: https://docs.aws.amazon.com/boto3/latest/guide/configuration.html
+  code: |
+    import os
+    import boto3
+    from botocore.config import Config
+
+    bucket = os.environ["OBJECT_STORAGE_BUCKET"]
+    s3 = boto3.client(
+        "s3",
+        endpoint_url=os.environ["S3_ENDPOINT_URL"],
+        config=Config(s3={"addressing_style": "path"}),
+    )
+    s3.put_object(Bucket=bucket, Key="reports/daily.json", Body=b"{}")
+    obj = s3.get_object(Bucket=bucket, Key="reports/daily.json")
+  note: "Custom endpoint and forced path-style addressing; only OBJECT_STORAGE_BUCKET and S3_ENDPOINT_URL are explicitly read by code."
+  condition:
+    name: artifacts-bucket
+    kind: rc.object_storage
+    interface:
+      type: s3_compatible
+      access: [read, write]
+      pathStyle: true
+    configuration:
+      env:
+        - {property: bucket, name: OBJECT_STORAGE_BUCKET, required: true}
+        - {property: endpoint, name: S3_ENDPOINT_URL, required: true}
+
+- id: S3C02-go-custom-endpoint-list-read-delete
+  source: https://docs.aws.amazon.com/sdk-for-go/v2/developer-guide/configure-endpoints.html
+  code: |
+    endpoint := os.Getenv("S3_ENDPOINT_URL")
+    bucket := os.Getenv("S3_BUCKET")
+    client := s3.NewFromConfig(cfg, func(o *s3.Options) {
+        o.BaseEndpoint = aws.String(endpoint)
+    })
+    _, _ = client.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String(bucket)})
+    _, _ = client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String(bucket)})
+    out, _ := client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String("logs/app.log")})
+    out.Body.Close()
+    _, _ = client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
+        Bucket: aws.String(bucket),
+        Delete: &types.Delete{Objects: []types.ObjectIdentifier{{Key: aws.String("logs/app.log")}}},
+    })
+  note: "Custom BaseEndpoint makes this s3_compatible; addressing style is not set in code so pathStyle is omitted."
+  condition:
+    name: logs-bucket
+    kind: rc.object_storage
+    interface:
+      type: s3_compatible
+      access: [read, list, delete]
+    configuration:
+      env:
+        - {property: endpoint, name: S3_ENDPOINT_URL, required: true}
+        - {property: bucket, name: S3_BUCKET, required: true}
+
+- id: S3C03-python-minio-sdk-fixed-bucket
+  source: https://github.com/minio/minio-py
+  code: |
+    import os
+    from minio import Minio
+
+    client = Minio(
+        endpoint=os.environ["MINIO_ENDPOINT"],
+        access_key=os.environ["MINIO_ACCESS_KEY"],
+        secret_key=os.environ["MINIO_SECRET_KEY"],
+    )
+    client.bucket_exists("uploads")
+    client.fput_object("uploads", "archive.tar.gz", "/tmp/archive.tar.gz")
+    resp = client.get_object("uploads", "archive.tar.gz")
+    try:
+        data = resp.read()
+    finally:
+        resp.close()
+        resp.release_conn()
+    client.remove_object("uploads", "archive.tar.gz")
+  note: "Non-AWS MinIO SDK client with hardcoded bucketName uploads and explicit endpoint/credential env vars."
+  condition:
+    name: uploads
+    kind: rc.object_storage
+    interface:
+      type: s3_compatible
+      access: [read, write, list, delete]
+      bucketName: uploads
+    configuration:
+      env:
+        - {property: endpoint, name: MINIO_ENDPOINT, required: true}
+        - {property: accessKey, name: MINIO_ACCESS_KEY, sensitive: true, required: true}
+        - {property: secretKey, name: MINIO_SECRET_KEY, sensitive: true, required: true}
+
+- id: S3C04-go-virtual-hosted-style-explicit-false
+  source: https://docs.aws.amazon.com/sdk-for-go/v2/developer-guide/configure-endpoints.html
+  code: |
+    endpoint := os.Getenv("S3_ENDPOINT_URL")
+    bucket := os.Getenv("S3_BUCKET")
+    client := s3.NewFromConfig(cfg, func(o *s3.Options) {
+        o.BaseEndpoint = aws.String(endpoint)
+        o.UsePathStyle = false
+    })
+    _, _ = client.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(bucket), Key: aws.String("k"), Body: bytes.NewReader(data)})
+    out, _ := client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String("k")})
+    out.Body.Close()
+  note: "Explicitly forces virtual-hosted-style URLs via UsePathStyle = false, so pathStyle is false."
+  condition:
+    name: virtual-hosted-bucket
+    kind: rc.object_storage
+    interface:
+      type: s3_compatible
+      access: [read, write]
+      pathStyle: false
+    configuration:
+      env:
+        - {property: endpoint, name: S3_ENDPOINT_URL, required: true}
+        - {property: bucket, name: S3_BUCKET, required: true}
+
+# ---------------- gcs ----------------
+- id: GCS01-python-adc-env-bucket
+  source: https://docs.cloud.google.com/storage/docs/uploading-objects
+  code: |
+    import os
+    from google.cloud import storage
+
+    client = storage.Client()
+    bucket = client.bucket(os.environ["GCS_BUCKET"])
+    blob = bucket.blob("exports/report.csv")
+    blob.upload_from_string("id,value\n1,42\n")
+    raw = blob.download_as_bytes()
+    names = [b.name for b in client.list_blobs(bucket)]
+    blob.delete()
+  note: "Uses Google ADC without explicitly reading credential env vars; only GCS_BUCKET is read in code."
+  condition:
+    name: exports
+    kind: rc.object_storage
+    interface:
+      type: gcs
+      access: [read, write, list, delete]
+    configuration:
+      env:
+        - {property: bucket, name: GCS_BUCKET, required: true}
+
+- id: GCS02-go-adc-fixed-bucket
+  source: https://docs.cloud.google.com/storage/docs/samples/storage-file-download-into-memory
+  code: |
+    client, _ := storage.NewClient(ctx)
+    defer client.Close()
+    bkt := client.Bucket("ml-training-artifacts")
+    it := bkt.Objects(ctx, nil)
+    _ = it
+    rc, _ := bkt.Object("weights.bin").NewReader(ctx)
+    defer rc.Close()
+    _, _ = io.ReadAll(rc)
+  note: "Hardcoded bucket name and ADC credentials; no environment variables are read in code."
+  condition:
+    name: ml-training-artifacts
+    kind: rc.object_storage
+    interface:
+      type: gcs
+      access: [read, list]
+      bucketName: ml-training-artifacts
+
+# ---------------- azure_blob ----------------
+- id: AZB01-python-connection-string
+  source: https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-python
+  code: |
+    import os
+    from azure.storage.blob import BlobServiceClient
+
+    service = BlobServiceClient.from_connection_string(os.getenv("AZURE_STORAGE_CONNECTION_STRING"))
+    container = service.get_container_client(os.environ["AZURE_STORAGE_CONTAINER"])
+    container.upload_blob(name="sample.txt", data=b"hello", overwrite=True)
+    items = list(container.list_blobs())
+    payload = container.download_blob("sample.txt").readall()
+    container.delete_blob("sample.txt")
+  note: "Reads connection string and container name explicitly from the environment."
+  condition:
+    name: inbound-blobs
+    kind: rc.object_storage
+    interface:
+      type: azure_blob
+      access: [read, write, list, delete]
+    configuration:
+      env:
+        - {property: connectionString, name: AZURE_STORAGE_CONNECTION_STRING, sensitive: true, required: true}
+        - {property: bucket, name: AZURE_STORAGE_CONTAINER, required: true}
+
+- id: AZB02-go-hardcoded-account-url
+  source: https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-go
+  code: |
+    url := "https://contosoblobs.blob.core.windows.net/"
+    credential, _ := azidentity.NewDefaultAzureCredential(nil)
+    client, _ := azblob.NewClient(url, credential, nil)
+    container := os.Getenv("AZURE_STORAGE_CONTAINER")
+    _, _ = client.UploadBuffer(ctx, container, "sample.txt", []byte("hello"), &azblob.UploadBufferOptions{})
+    pager := client.NewListBlobsFlatPager(container, &azblob.ListBlobsFlatOptions{})
+    _ = pager
+    get, _ := client.DownloadStream(ctx, container, "sample.txt", nil)
+    retryReader := get.NewRetryReader(ctx, &azblob.RetryReaderOptions{})
+    _, _ = io.ReadAll(retryReader)
+    retryReader.Close()
+    _, _ = client.DeleteBlob(ctx, container, "sample.txt", nil)
+  note: "Hardcoded account URL fixes accountName: contosoblobs; DefaultAzureCredential handles auth without env vars in code."
+  condition:
+    name: contoso-container
+    kind: rc.object_storage
+    interface:
+      type: azure_blob
+      access: [read, write, list, delete]
+      accountName: contosoblobs
+    configuration:
+      env:
+        - {property: bucket, name: AZURE_STORAGE_CONTAINER, required: true}
+
+# ---------------- any ----------------
+- id: ANY01-python-multi-backend-switch
+  source: https://docs.aws.amazon.com/boto3/latest/guide/configuration.html and https://docs.cloud.google.com/storage/docs/uploading-objects and https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-python (written for these tests)
+  code: |
+    import os
+    import boto3
+    from azure.storage.blob import BlobServiceClient
+    from google.cloud import storage
+
+    backend = os.environ["STORAGE_BACKEND"]
+    if backend == "s3":
+        client = boto3.client("s3", endpoint_url=os.environ["S3_ENDPOINT_URL"])
+        bucket = os.environ["S3_BUCKET"]
+        client.put_object(Bucket=bucket, Key="doc.txt", Body=b"hi")
+        client.get_object(Bucket=bucket, Key="doc.txt")
+    elif backend == "gcs":
+        bucket = storage.Client().bucket(os.environ["GCS_BUCKET"])
+        blob = bucket.blob("doc.txt")
+        blob.upload_from_string("hi")
+        blob.download_as_bytes()
+    elif backend == "azure":
+        service = BlobServiceClient.from_connection_string(os.environ["AZURE_STORAGE_CONNECTION_STRING"])
+        container = service.get_container_client(os.environ["AZURE_STORAGE_CONTAINER"])
+        container.upload_blob(name="doc.txt", data=b"hi", overwrite=True)
+        container.download_blob("doc.txt").readall()
+    else:
+        raise ValueError(f"unsupported STORAGE_BACKEND: {backend!r}")
+  note: "Multi-backend runtime switch using interface.type: any and configuration.alternatives[].type."
+  condition:
+    name: object-store
+    kind: rc.object_storage
+    interface:
+      type: any
+      access: [read, write]
+    configuration:
+      alternatives:
+        - type: s3_compatible
+          env:
+            - {property: selector, name: STORAGE_BACKEND, required: true}
+            - {property: endpoint, name: S3_ENDPOINT_URL, required: true}
+            - {property: bucket, name: S3_BUCKET, required: true}
+        - type: gcs
+          env:
+            - {property: selector, name: STORAGE_BACKEND, required: true}
+            - {property: bucket, name: GCS_BUCKET, required: true}
+        - type: azure_blob
+          env:
+            - {property: selector, name: STORAGE_BACKEND, required: true}
+            - {property: connectionString, name: AZURE_STORAGE_CONNECTION_STRING, sensitive: true, required: true}
+            - {property: bucket, name: AZURE_STORAGE_CONTAINER, required: true}
+
+- id: ANY02-go-cloud-blob-open-bucket
+  source: https://gocloud.dev/howto/blob/
+  code: |
+    b, err := blob.OpenBucket(ctx, os.Getenv("OBJECT_STORE_URL"))
+    defer b.Close()
+    w, _ := b.NewWriter(ctx, "item.txt", nil)
+    _, _ = w.Write([]byte("data"))
+    w.Close()
+    data, _ := b.ReadAll(ctx, "item.txt")
+  note: "Abstract cloud-agnostic bucket opened from a single URL env var."
+  condition:
+    name: generic-bucket
+    kind: rc.object_storage
+    interface:
+      type: any
+      access: [read, write]
+    configuration:
+      env:
+        - {property: endpoint, name: OBJECT_STORE_URL, required: true}
+
+# ---------------- negative cases ----------------
+- id: X-ACC1-missing-access
+  expect: fail
+  reason: "interface.access is required on every object_storage Condition"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible}
+
+- id: X-ACC2-empty-access
+  expect: fail
+  reason: "interface.access requires at least one action"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: gcs, access: []}
+
+- id: X-ACC3-duplicate-access
+  expect: fail
+  reason: "interface.access must not repeat actions"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: azure_blob, access: [read, read]}
+
+- id: X-ACC4-s3-operation-in-access
+  expect: fail
+  reason: "access uses portable actions (read, write, delete, list), not S3 API operation names like PutObject"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible, access: [PutObject]}
+
+- id: X-PS1-pathstyle-on-gcs
+  expect: fail
+  reason: "pathStyle is only valid on s3_compatible"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: gcs, access: [read], pathStyle: true}
+
+- id: X-PS2-pathstyle-on-azure-blob
+  expect: fail
+  reason: "pathStyle is only valid on s3_compatible"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: azure_blob, access: [read], pathStyle: true}
+
+- id: X-PS3-pathstyle-on-any
+  expect: fail
+  reason: "pathStyle is only valid on s3_compatible"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: any, access: [read], pathStyle: false}
+
+- id: X-PS4-pathstyle-string
+  expect: fail
+  reason: "pathStyle must be a boolean, not a string"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible, access: [read], pathStyle: "true"}
+
+- id: X-AN1-account-name-on-s3-compatible
+  expect: fail
+  reason: "accountName is only valid on azure_blob"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible, access: [read], accountName: contosoblobs}
+
+- id: X-AN2-account-name-on-gcs
+  expect: fail
+  reason: "accountName is only valid on azure_blob"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: gcs, access: [read], accountName: contosoblobs}
+
+- id: X-AN3-account-name-on-any
+  expect: fail
+  reason: "accountName is only valid on azure_blob"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: any, access: [read], accountName: contosoblobs}
+
+- id: X-AN4-empty-account-name
+  expect: fail
+  reason: "accountName must be non-empty when present"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: azure_blob, access: [read], accountName: ""}
+
+- id: X-BN1-empty-bucket-name
+  expect: fail
+  reason: "bucketName must be non-empty when present"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible, access: [read], bucketName: ""}
+
+- id: X-CFG1-value-in-env
+  expect: fail
+  reason: "configuration lists variable names only, never values or secrets"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible, access: [read]}
+    configuration:
+      env:
+        - {property: secretKey, name: S3_SECRET_ACCESS_KEY, value: topsecret}
+
+- id: X-CFG2-property-snake-case
+  expect: fail
+  reason: "configuration.env[].property must be camelCase"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible, access: [read]}
+    configuration:
+      env:
+        - {property: access_key, name: S3_ACCESS_KEY_ID}
+
+- id: X-CFG3-one-alternative
+  expect: fail
+  reason: "configuration.alternatives requires at least two entries"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: any, access: [read]}
+    configuration:
+      alternatives:
+        - type: gcs
+          env:
+            - {property: bucket, name: GCS_BUCKET}
+
+- id: X-CFG4-alternative-type-any
+  expect: fail
+  reason: "configuration.alternatives[].type must name a concrete backend, never any"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: any, access: [read]}
+    configuration:
+      alternatives:
+        - type: any
+          env:
+            - {property: bucket, name: BUCKET_A}
+        - type: gcs
+          env:
+            - {property: bucket, name: BUCKET_B}
+
+- id: X-CFG5-alternative-type-on-concrete
+  expect: fail
+  reason: "only alternatives under interface.type any accept a type field"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: s3_compatible, access: [read]}
+    configuration:
+      alternatives:
+        - type: s3_compatible
+          env:
+            - {property: bucket, name: BUCKET_A}
+        - env:
+            - {property: bucket, name: BUCKET_B}
+
+- id: X-CFG6-invalid-env-name
+  expect: fail
+  reason: "env variable name must start with a letter or underscore"
+  condition:
+    name: bad
+    kind: rc.object_storage
+    interface: {type: gcs, access: [read]}
+    configuration:
+      env:
+        - {property: bucket, name: 1_BUCKET}
